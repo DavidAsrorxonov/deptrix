@@ -1,0 +1,20 @@
+{
+  "name": "@deptrix/api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --conditions=development --env-file=.env src/server.ts",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --noEmit false --rootDir src --outDir dist",
+    "start": "node dist/server.js"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3"
+  },
+  "dependencies": {
+    "@deptrix/database": "workspace:*",
+    "zod": "^4.6.7"
+  }
+}

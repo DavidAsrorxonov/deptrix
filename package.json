@@ -1,0 +1,20 @@
+{
+  "name": "deptrix",
+  "private": true,
+  "packageManager": "pnpm@10.15.0",
+  "engines": {
+    "node": "22.x"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter @deptrix/web --filter @deptrix/api run dev",
+    "typecheck": "pnpm -r run typecheck",
+    "lint": "eslint apps/api/src packages/database/src && pnpm --filter @deptrix/web run lint",
+    "build": "pnpm -r run build"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "eslint": "^9.39.5",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.74.0"
+  }
+}
