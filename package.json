@@ -9,7 +9,9 @@
     "dev": "pnpm --parallel --filter @deptrix/web --filter @deptrix/api run dev",
     "typecheck": "pnpm -r run typecheck",
     "lint": "eslint apps/api/src packages/database/src && pnpm --filter @deptrix/web run lint",
-    "build": "pnpm -r run build"
+    "build": "pnpm -r run build",
+    "db:generate": "pnpm --filter @deptrix/database run db:generate",
+    "db:migrate": "pnpm --filter @deptrix/database run db:migrate"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",

@@ -9,14 +9,18 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "build": "tsc --noEmit false --rootDir src --outDir dist"
+    "build": "tsc -p tsconfig.build.json",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate"
   },
   "dependencies": {
+    "drizzle-orm": "~0.45.4",
     "pg": "^8.23.1"
   },
   "devDependencies": {
     "@types/node": "^22.20.7",
     "@types/pg": "^8.23.1",
+    "drizzle-kit": "~0.31.11",
     "typescript": "^5.9.3"
   }
 }

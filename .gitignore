@@ -9,3 +9,4 @@ phases/
 .DS_Store
 
 ARCHITECTURE.md
+internal/
