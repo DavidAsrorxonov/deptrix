@@ -1,4 +1,6 @@
 import { Pool } from "pg";
+import * as authSchema from "./auth-schema.js";
+import { drizzle } from "drizzle-orm/node-postgres";
 
 export function createPool(connectionString: string) {
   return new Pool({
@@ -6,4 +8,10 @@ export function createPool(connectionString: string) {
     connectionTimeoutMillis: 5_000,
     query_timeout: 3_000,
   });
+}
+
+export { authSchema };
+
+export function createDatabase(pool: Pool) {
+  return drizzle(pool, { schema: authSchema });
 }
