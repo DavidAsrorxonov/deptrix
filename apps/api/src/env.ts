@@ -19,6 +19,8 @@ const envSchema = z
     BETTER_AUTH_URL: webOrigin,
     BETTER_AUTH_SECRET: z.string().min(32),
     PROXY_SHARED_SECRET: z.string().regex(/^[a-f0-9]{64}$/),
+    RESEND_API_KEY: z.string().min(1),
+    EMAIL_FROM: z.email(),
   })
   .refine((settings) => settings.BETTER_AUTH_URL === settings.WEB_ORIGIN, {
     path: ["BETTER_AUTH_URL"],

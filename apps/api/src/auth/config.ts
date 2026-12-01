@@ -3,6 +3,7 @@ import { authSchema } from "@deptrix/database";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { db } from "../database.js";
 import { env } from "../env.js";
+import { sendVerificationEmail } from "./mail.js";
 
 export const auth = betterAuth({
   baseURL: env.BETTER_AUTH_URL,
@@ -13,6 +14,13 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
     requireEmailVerification: true,
+  },
+  emailVerification: {
+    sendOnSignUp: true,
+    sendOnSignIn: false,
+    autoSignInAfterVerification: false,
+    sendVerificationEmail: ({ user, url }) =>
+      sendVerificationEmail(user.email, url),
   },
   session: {
     expiresIn: 7 * 24 * 60 * 60,
