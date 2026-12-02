@@ -1,9 +1,10 @@
 import { createServer } from "node:http";
-import { toNodeHandler } from "better-auth/node";
+import { toNodeHandler, fromNodeHeaders } from "better-auth/node";
 import { auth } from "./auth/config.js";
 import { pool } from "./database.js";
 import { env } from "./env.js";
 import { timingSafeEqual } from "node:crypto";
+import { resolveViewer } from "./auth/session.js";
 
 const port = env.PORT;
 
@@ -30,6 +31,25 @@ const server = createServer(async (request, response) => {
       return;
     }
     try {
+      if (pathname === "/api/auth/viewer") {
+        if (request.method !== "GET") {
+          response.writeHead(405, { Allow: "GET" });
+          response.end();
+          return;
+        }
+
+        const viewer = await resolveViewer(fromNodeHeaders(request.headers));
+        if (!viewer || !viewer.emailVerified) {
+          response.writeHead(viewer ? 403 : 401);
+          response.end();
+          return;
+        }
+
+        response.writeHead(200, { "Content-Type": "application/json" });
+        response.end(JSON.stringify(viewer));
+        return;
+      }
+
       await handleAuth(request, response);
     } catch {
       if (!response.headersSent) {
