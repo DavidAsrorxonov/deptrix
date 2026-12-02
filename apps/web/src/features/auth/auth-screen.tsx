@@ -112,6 +112,11 @@ export function AuthScreen({ mode }: { mode: Mode }) {
       ) : (
         <>
           <h1>{titles[mode]}</h1>
+          {mode === "sign-in" && search.get("reset") === "success" && (
+            <p role="status">
+              Password updated. Sign in with your new password.
+            </p>
+          )}
           {search.has("error") && (
             <p role="alert">Verification failed. Request a fresh link below.</p>
           )}
@@ -150,6 +155,9 @@ export function AuthScreen({ mode }: { mode: Mode }) {
             )}
             {mode !== "verify-email" && (
               <Link href="/verify-email">Resend verification email</Link>
+            )}
+            {mode === "sign-in" && (
+              <Link href="/forgot-password">Forgot password?</Link>
             )}
           </nav>
         </>

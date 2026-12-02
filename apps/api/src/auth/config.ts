@@ -3,7 +3,7 @@ import { authSchema } from "@deptrix/database";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { db } from "../database.js";
 import { env } from "../env.js";
-import { sendVerificationEmail } from "./mail.js";
+import { sendPasswordResetEmail, sendVerificationEmail } from "./mail.js";
 
 export const auth = betterAuth({
   baseURL: env.BETTER_AUTH_URL,
@@ -14,6 +14,13 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
     requireEmailVerification: true,
+    resetPasswordTokenExpiresIn: 60 * 60,
+    revokeSessionsOnPasswordReset: true,
+    sendResetPassword: async ({ user, url }) => {
+      void sendPasswordResetEmail(user.email, url).catch(() => {
+        console.error("Password reset email delivery failed");
+      });
+    },
   },
   emailVerification: {
     sendOnSignUp: true,
