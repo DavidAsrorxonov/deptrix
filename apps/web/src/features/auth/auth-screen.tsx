@@ -24,6 +24,23 @@ export function AuthScreen({ mode }: { mode: Mode }) {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
 
+  async function signInWith(provider: "google" | "github") {
+    setBusy(true);
+    setMessage("");
+    try {
+      const { error } = await authClient.signIn.social({
+        provider,
+        callbackURL: "/library",
+        errorCallbackURL: "/sign-in?flow=social",
+      });
+      if (error) setMessage("Could not start provider sign-in. Try again.");
+    } catch {
+      setMessage("Could not reach Deptrix. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const fields = new FormData(event.currentTarget);
@@ -118,8 +135,13 @@ export function AuthScreen({ mode }: { mode: Mode }) {
             </p>
           )}
           {search.has("error") && (
-            <p role="alert">Verification failed. Request a fresh link below.</p>
+            <p role="alert">
+              {search.get("flow") === "social"
+                ? "Provider sign-in did not finish. Try again or use your original sign-in method."
+                : "Verification failed. Request a fresh link below."}
+            </p>
           )}
+
           <form className="grid gap-3" onSubmit={submit}>
             {mode === "sign-up" && (
               <label>
@@ -148,6 +170,26 @@ export function AuthScreen({ mode }: { mode: Mode }) {
               {titles[mode]}
             </button>
           </form>
+
+          {mode !== "verify-email" && (
+            <div className="grid gap-2">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => signInWith("github")}
+              >
+                Continue with GitHub
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => signInWith("google")}
+              >
+                Continue with Google
+              </button>
+            </div>
+          )}
+
           <nav aria-label="Account" className="grid gap-2">
             {mode !== "sign-in" && <Link href="/sign-in">Sign in</Link>}
             {mode !== "sign-up" && (
