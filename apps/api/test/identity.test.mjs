@@ -18,7 +18,7 @@ test("private viewer and session isolation", async (t) => {
     BETTER_AUTH_SECRET: randomBytes(32).toString("hex"),
     PROXY_SHARED_SECRET: secret,
     EMAIL_FROM: "test@example.com",
-    RESENT_API_KEY: "unused",
+    RESEND_API_KEY: "unused",
     GITHUB_CLIENT_ID: "unused",
     GITHUB_CLIENT_SECRET: "unused",
     GOOGLE_CLIENT_ID: "unused",
@@ -98,7 +98,7 @@ test("private viewer and session isolation", async (t) => {
 
   const anonymous = await request("/viewer");
   assert.equal(anonymous.status, 401);
-  assert.query(await anonymous.text(), "");
+  assert.equal(await anonymous.text(), "");
   assert.equal(anonymous.headers.get("cache-control"), "no-store");
   assert.equal((await fetch(base + "/viewer")).status, 403);
 
