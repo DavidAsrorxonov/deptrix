@@ -107,6 +107,50 @@ test("private viewer and session isolation", async (t) => {
   const a1 = await signIn(alice);
   const a2 = await signIn(alice);
   const b = await signIn(bob);
+  function graph(headers = {}) {
+    return fetch(new URL("/graphql", base), {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-deptrix-proxy-secret": secret,
+        ...headers,
+      },
+      body: JSON.stringify({
+        query: "{ viewer { id name email emailVerified image } }",
+      }),
+    });
+  }
+
+  async function expectProfile(headers, expected) {
+    const res = await graph(headers);
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get("cache-control"), "no-store");
+    assert.deepStrictEqual(await res.json(), { data: { viewer: expected } });
+  }
+
+  await expectProfile({}, null);
+  for (const [cookie, user] of [
+    [a1, alice],
+    [b, bob],
+  ]) {
+    await expectProfile(
+      { origin, cookie },
+      {
+        ...user,
+        name: "Test User",
+        emailVerified: true,
+        image: null,
+      },
+    );
+  }
+  assert.equal((await graph({ cookie: a1 })).status, 403);
+  assert.equal(
+    (await graph({ cookie: a1, origin: "https://other.test" })).status,
+    403,
+  );
+  assert.equal((await graph({ "content-type": "text/plain" })).status, 415);
+  assert.equal((await graph({ "x-deptrix-proxy-secret": "" })).status, 403);
+
   const viewer = (cookie) => request("/viewer", { cookie });
   const sessions = async (cookie) => {
     const res = await request("/list-sessions", { cookie });
@@ -146,6 +190,8 @@ test("private viewer and session isolation", async (t) => {
   });
   assert.equal(revoked.status, 200);
   assert.equal((await viewer(a2)).status, 401);
+
+  await expectProfile({ origin, cookie: a2 }, null);
   assert.equal((await viewer(a1)).status, 200);
   assert.equal((await viewer(b)).status, 200);
 

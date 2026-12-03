@@ -5,6 +5,7 @@ import { pool } from "./database.js";
 import { env } from "./env.js";
 import { timingSafeEqual } from "node:crypto";
 import { resolveViewer } from "./auth/session.js";
+import { yoga } from "./graphql/yoga.js";
 
 const handleAuth = toNodeHandler(auth);
 
@@ -21,7 +22,12 @@ function isTrustedProxy(value: string | string[] | undefined): boolean {
 
 export const server = createServer(async (request, response) => {
   const pathname = request.url?.split("?", 1)[0];
-  if (pathname === "/api/auth" || pathname?.startsWith("/api/auth/")) {
+  const isGraphQL = pathname === "/graphql";
+  if (
+    isGraphQL ||
+    pathname === "/api/auth" ||
+    pathname?.startsWith("/api/auth/")
+  ) {
     response.setHeader("Cache-Control", "no-store");
     if (!isTrustedProxy(request.headers["x-deptrix-proxy-secret"])) {
       response.writeHead(403);
@@ -29,6 +35,37 @@ export const server = createServer(async (request, response) => {
       return;
     }
     try {
+      if (isGraphQL) {
+        if (request.method !== "POST") {
+          response.writeHead(405, { Allow: "POST" });
+          response.end();
+          return;
+        }
+
+        const mediaType = request.headers["content-type"]
+          ?.split(";", 1)[0]
+          .trim()
+          .toLowerCase();
+        if (mediaType !== "application/json") {
+          response.writeHead(415);
+          response.end();
+          return;
+        }
+
+        const { origin, cookie } = request.headers;
+        if (
+          origin !== env.WEB_ORIGIN &&
+          (origin !== undefined || cookie !== undefined)
+        ) {
+          response.writeHead(403);
+          response.end();
+          return;
+        }
+
+        await yoga(request, response);
+        return;
+      }
+
       if (pathname === "/api/auth/viewer") {
         if (request.method !== "GET") {
           response.writeHead(405, { Allow: "GET" });
