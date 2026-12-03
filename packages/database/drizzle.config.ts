@@ -11,7 +11,7 @@ const directUrl = process.env.DATABASE_URL_UNPOOLED;
 
 export default defineConfig({
   dialect: "postgresql",
-  schema: "./src/auth-schema.ts",
+  schema: ["./src/auth-schema.ts", "./src/app-schema.ts"],
   out: "./drizzle",
   ...(directUrl && { dbCredentials: { url: directUrl } }),
 });
