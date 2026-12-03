@@ -1,0 +1,11 @@
+type Query {
+  viewer: Viewer
+}
+
+type Viewer {
+  id: ID!
+  name: String!
+  email: String!
+  emailVerified: Boolean!
+  image: String
+}

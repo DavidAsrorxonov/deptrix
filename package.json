@@ -6,16 +6,21 @@
     "node": "22.x"
   },
   "scripts": {
-    "dev": "pnpm --parallel --filter @deptrix/web --filter @deptrix/api run dev",
+    "dev": "pnpm codegen && pnpm --parallel --filter @deptrix/web --filter @deptrix/api run dev",
     "typecheck": "pnpm -r run typecheck",
     "lint": "eslint apps/api/src packages/database/src && pnpm --filter @deptrix/web run lint",
-    "build": "pnpm -r run build",
+    "build": "pnpm codegen && pnpm -r run build",
+    "codegen": "graphql-codegen --config codegen.ts",
     "db:generate": "pnpm --filter @deptrix/database run db:generate",
     "db:migrate": "pnpm --filter @deptrix/database run db:migrate"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
+    "@graphql-codegen/cli": "^6.3.1",
+    "@graphql-codegen/typescript": "^5.0.10",
+    "@graphql-codegen/typescript-resolvers": "^5.1.8",
     "eslint": "^9.39.5",
+    "graphql": "^16.15.0",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.74.0"
   }

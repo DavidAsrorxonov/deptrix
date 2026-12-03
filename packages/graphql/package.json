@@ -1,0 +1,7 @@
+{
+  "name": "@deptrix/graphql",
+  "private": true,
+  "exports": {
+    "./schema.graphql": "./schema.graphql"
+  }
+}
