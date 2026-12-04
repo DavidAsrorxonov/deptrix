@@ -110,7 +110,7 @@ test("private viewer and session isolation", async (t) => {
   function graph(
     headers = {},
     operation = {
-      query: "{ viewer { id name email emailVerified } }",
+      query: "{ viewer { id name email emailVerified image } }",
     },
   ) {
     return fetch(new URL("/graphql", base), {
