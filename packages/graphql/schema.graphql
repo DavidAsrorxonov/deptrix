@@ -1,5 +1,34 @@
-type Query {
-  viewer: Viewer
+scalar DateTime
+
+enum SnippetLanguage {
+  TYPESCRIPT
+  JAVASCRIPT
+  PYTHON
+  SQL
+  RUST
+  GO
+  BASH
+  JAVA
+  C
+  CPP
+  CSHARP
+  SWIFT
+  HTML
+  CSS
+  JSON
+  YAML
+  MARKDOWN
+  PLAINTEXT
+}
+
+enum SnippetVisibility {
+  PRIVATE
+  PUBLIC
+}
+
+enum ValidationErrorCode {
+  INVALID_INPUT
+  LIMIT_EXCEEDED
 }
 
 type Viewer {
@@ -8,4 +37,52 @@ type Viewer {
   email: String!
   emailVerified: Boolean!
   image: String
+}
+
+type Tag {
+  id: ID!
+  name: String!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+}
+
+type Snippet {
+  id: ID!
+  title: String!
+  description: String
+  filename: String
+  language: SnippetLanguage!
+  code: String!
+  visibility: SnippetVisibility!
+  shareId: ID
+  publishedAt: DateTime
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  tags: [Tag!]!
+}
+
+input CreateSnippetInput {
+  title: String!
+  description: String
+  filename: String
+  language: SnippetLanguage!
+  code: String!
+  tags: [String!]! = []
+}
+
+type ValidationError {
+  field: String
+  message: String!
+  code: ValidationErrorCode
+}
+
+union CreateSnippetResult = Snippet | ValidationError
+
+type Query {
+  viewer: Viewer
+  snippet(id: ID!): Snippet
+}
+
+type Mutation {
+  createSnippet(input: CreateSnippetInput!): CreateSnippetResult!
 }

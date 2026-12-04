@@ -1,4 +1,4 @@
-import type { GraphQLResolveInfo } from 'graphql';
+import type { GraphQLResolveInfo, GraphQLScalarType, GraphQLScalarTypeConfig } from 'graphql';
 export type Maybe<T> = T | null;
 export type InputMaybe<T> = Maybe<T>;
 export type Exact<T extends { [key: string]: unknown }> = { [K in keyof T]: T[K] };
@@ -6,6 +6,7 @@ export type MakeOptional<T, K extends keyof T> = Omit<T, K> & { [SubKey in K]?: 
 export type MakeMaybe<T, K extends keyof T> = Omit<T, K> & { [SubKey in K]: Maybe<T[SubKey]> };
 export type MakeEmpty<T extends { [key: string]: unknown }, K extends keyof T> = { [_ in K]?: never };
 export type Incremental<T> = T | { [P in keyof T]?: P extends ' $fragmentName' | '__typename' ? T[P] : never };
+export type RequireFields<T, K extends keyof T> = Omit<T, K> & { [P in K]-?: NonNullable<T[P]> };
 /** All built-in and custom scalars, mapped to their actual values */
 export type Scalars = {
   ID: { input: string; output: string; }
@@ -13,12 +14,99 @@ export type Scalars = {
   Boolean: { input: boolean; output: boolean; }
   Int: { input: number; output: number; }
   Float: { input: number; output: number; }
+  DateTime: { input: Date; output: Date; }
+};
+
+export type CreateSnippetInput = {
+  code: Scalars['String']['input'];
+  description?: InputMaybe<Scalars['String']['input']>;
+  filename?: InputMaybe<Scalars['String']['input']>;
+  language: SnippetLanguage;
+  tags?: Array<Scalars['String']['input']>;
+  title: Scalars['String']['input'];
+};
+
+export type CreateSnippetResult = Snippet | ValidationError;
+
+export type Mutation = {
+  __typename?: 'Mutation';
+  createSnippet: CreateSnippetResult;
+};
+
+
+export type MutationCreateSnippetArgs = {
+  input: CreateSnippetInput;
 };
 
 export type Query = {
   __typename?: 'Query';
+  snippet?: Maybe<Snippet>;
   viewer?: Maybe<Viewer>;
 };
+
+
+export type QuerySnippetArgs = {
+  id: Scalars['ID']['input'];
+};
+
+export type Snippet = {
+  __typename?: 'Snippet';
+  code: Scalars['String']['output'];
+  createdAt: Scalars['DateTime']['output'];
+  description?: Maybe<Scalars['String']['output']>;
+  filename?: Maybe<Scalars['String']['output']>;
+  id: Scalars['ID']['output'];
+  language: SnippetLanguage;
+  publishedAt?: Maybe<Scalars['DateTime']['output']>;
+  shareId?: Maybe<Scalars['ID']['output']>;
+  tags: Array<Tag>;
+  title: Scalars['String']['output'];
+  updatedAt: Scalars['DateTime']['output'];
+  visibility: SnippetVisibility;
+};
+
+export type SnippetLanguage =
+  | 'BASH'
+  | 'C'
+  | 'CPP'
+  | 'CSHARP'
+  | 'CSS'
+  | 'GO'
+  | 'HTML'
+  | 'JAVA'
+  | 'JAVASCRIPT'
+  | 'JSON'
+  | 'MARKDOWN'
+  | 'PLAINTEXT'
+  | 'PYTHON'
+  | 'RUST'
+  | 'SQL'
+  | 'SWIFT'
+  | 'TYPESCRIPT'
+  | 'YAML';
+
+export type SnippetVisibility =
+  | 'PRIVATE'
+  | 'PUBLIC';
+
+export type Tag = {
+  __typename?: 'Tag';
+  createdAt: Scalars['DateTime']['output'];
+  id: Scalars['ID']['output'];
+  name: Scalars['String']['output'];
+  updatedAt: Scalars['DateTime']['output'];
+};
+
+export type ValidationError = {
+  __typename?: 'ValidationError';
+  code?: Maybe<ValidationErrorCode>;
+  field?: Maybe<Scalars['String']['output']>;
+  message: Scalars['String']['output'];
+};
+
+export type ValidationErrorCode =
+  | 'INVALID_INPUT'
+  | 'LIMIT_EXCEEDED';
 
 export type Viewer = {
   __typename?: 'Viewer';
@@ -98,28 +186,95 @@ export type DirectiveResolverFn<TResult = Record<PropertyKey, never>, TParent = 
 
 
 
+/** Mapping of union types */
+export type ResolversUnionTypes<_RefType extends Record<string, unknown>> = {
+  CreateSnippetResult:
+    | ( Snippet )
+    | ( ValidationError )
+  ;
+};
 
 
 /** Mapping between all available schema types and the resolvers types */
 export type ResolversTypes = {
   Boolean: ResolverTypeWrapper<Scalars['Boolean']['output']>;
+  CreateSnippetInput: CreateSnippetInput;
+  CreateSnippetResult: ResolverTypeWrapper<ResolversUnionTypes<ResolversTypes>['CreateSnippetResult']>;
+  DateTime: ResolverTypeWrapper<Scalars['DateTime']['output']>;
   ID: ResolverTypeWrapper<Scalars['ID']['output']>;
+  Mutation: ResolverTypeWrapper<Record<PropertyKey, never>>;
   Query: ResolverTypeWrapper<Record<PropertyKey, never>>;
+  Snippet: ResolverTypeWrapper<Snippet>;
+  SnippetLanguage: SnippetLanguage;
+  SnippetVisibility: SnippetVisibility;
   String: ResolverTypeWrapper<Scalars['String']['output']>;
+  Tag: ResolverTypeWrapper<Tag>;
+  ValidationError: ResolverTypeWrapper<ValidationError>;
+  ValidationErrorCode: ValidationErrorCode;
   Viewer: ResolverTypeWrapper<Viewer>;
 };
 
 /** Mapping between all available schema types and the resolvers parents */
 export type ResolversParentTypes = {
   Boolean: Scalars['Boolean']['output'];
+  CreateSnippetInput: CreateSnippetInput;
+  CreateSnippetResult: ResolversUnionTypes<ResolversParentTypes>['CreateSnippetResult'];
+  DateTime: Scalars['DateTime']['output'];
   ID: Scalars['ID']['output'];
+  Mutation: Record<PropertyKey, never>;
   Query: Record<PropertyKey, never>;
+  Snippet: Snippet;
   String: Scalars['String']['output'];
+  Tag: Tag;
+  ValidationError: ValidationError;
   Viewer: Viewer;
 };
 
+export type CreateSnippetResultResolvers<ContextType = any, ParentType extends ResolversParentTypes['CreateSnippetResult'] = ResolversParentTypes['CreateSnippetResult']> = {
+  __resolveType: TypeResolveFn<'Snippet' | 'ValidationError', ParentType, ContextType>;
+};
+
+export interface DateTimeScalarConfig extends GraphQLScalarTypeConfig<ResolversTypes['DateTime'], any> {
+  name: 'DateTime';
+}
+
+export type MutationResolvers<ContextType = any, ParentType extends ResolversParentTypes['Mutation'] = ResolversParentTypes['Mutation']> = {
+  createSnippet?: Resolver<ResolversTypes['CreateSnippetResult'], ParentType, ContextType, RequireFields<MutationCreateSnippetArgs, 'input'>>;
+};
+
 export type QueryResolvers<ContextType = any, ParentType extends ResolversParentTypes['Query'] = ResolversParentTypes['Query']> = {
+  snippet?: Resolver<Maybe<ResolversTypes['Snippet']>, ParentType, ContextType, RequireFields<QuerySnippetArgs, 'id'>>;
   viewer?: Resolver<Maybe<ResolversTypes['Viewer']>, ParentType, ContextType>;
+};
+
+export type SnippetResolvers<ContextType = any, ParentType extends ResolversParentTypes['Snippet'] = ResolversParentTypes['Snippet']> = {
+  code?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  createdAt?: Resolver<ResolversTypes['DateTime'], ParentType, ContextType>;
+  description?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  filename?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  language?: Resolver<ResolversTypes['SnippetLanguage'], ParentType, ContextType>;
+  publishedAt?: Resolver<Maybe<ResolversTypes['DateTime']>, ParentType, ContextType>;
+  shareId?: Resolver<Maybe<ResolversTypes['ID']>, ParentType, ContextType>;
+  tags?: Resolver<Array<ResolversTypes['Tag']>, ParentType, ContextType>;
+  title?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  updatedAt?: Resolver<ResolversTypes['DateTime'], ParentType, ContextType>;
+  visibility?: Resolver<ResolversTypes['SnippetVisibility'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+};
+
+export type TagResolvers<ContextType = any, ParentType extends ResolversParentTypes['Tag'] = ResolversParentTypes['Tag']> = {
+  createdAt?: Resolver<ResolversTypes['DateTime'], ParentType, ContextType>;
+  id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  name?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  updatedAt?: Resolver<ResolversTypes['DateTime'], ParentType, ContextType>;
+};
+
+export type ValidationErrorResolvers<ContextType = any, ParentType extends ResolversParentTypes['ValidationError'] = ResolversParentTypes['ValidationError']> = {
+  code?: Resolver<Maybe<ResolversTypes['ValidationErrorCode']>, ParentType, ContextType>;
+  field?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  message?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 };
 
 export type ViewerResolvers<ContextType = any, ParentType extends ResolversParentTypes['Viewer'] = ResolversParentTypes['Viewer']> = {
@@ -131,7 +286,13 @@ export type ViewerResolvers<ContextType = any, ParentType extends ResolversParen
 };
 
 export type Resolvers<ContextType = any> = {
+  CreateSnippetResult?: CreateSnippetResultResolvers<ContextType>;
+  DateTime?: GraphQLScalarType;
+  Mutation?: MutationResolvers<ContextType>;
   Query?: QueryResolvers<ContextType>;
+  Snippet?: SnippetResolvers<ContextType>;
+  Tag?: TagResolvers<ContextType>;
+  ValidationError?: ValidationErrorResolvers<ContextType>;
   Viewer?: ViewerResolvers<ContextType>;
 };
 

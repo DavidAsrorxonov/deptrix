@@ -7,6 +7,8 @@ const config: CodegenConfig = {
       plugins: ["typescript", "typescript-resolvers"],
       config: {
         useTypeImports: true,
+        enumsAsTypes: true,
+        scalars: { DateTime: { input: "Date", output: "Date" } },
       },
     },
   },

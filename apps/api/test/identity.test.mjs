@@ -107,7 +107,12 @@ test("private viewer and session isolation", async (t) => {
   const a1 = await signIn(alice);
   const a2 = await signIn(alice);
   const b = await signIn(bob);
-  function graph(headers = {}) {
+  function graph(
+    headers = {},
+    operation = {
+      query: "{ viewer { id name email emailVerified } }",
+    },
+  ) {
     return fetch(new URL("/graphql", base), {
       method: "POST",
       headers: {
@@ -115,9 +120,7 @@ test("private viewer and session isolation", async (t) => {
         "x-deptrix-proxy-secret": secret,
         ...headers,
       },
-      body: JSON.stringify({
-        query: "{ viewer { id name email emailVerified image } }",
-      }),
+      body: JSON.stringify(operation),
     });
   }
 
@@ -150,6 +153,72 @@ test("private viewer and session isolation", async (t) => {
   );
   assert.equal((await graph({ "content-type": "text/plain" })).status, 415);
   assert.equal((await graph({ "x-deptrix-proxy-secret": "" })).status, 403);
+
+  const send = async (cookie, query, variables) =>
+    (
+      await graph(cookie ? { origin, cookie } : {}, { query, variables })
+    ).json();
+
+  const fields = "id title code visibility createdAt tags { id name }";
+  const create = `mutation ($input: CreateSnippetInput!) {
+    createSnippet(input: $input) {
+      __typename
+      ... on Snippet { ${fields} }
+      ... on ValidationError { field reason: code message }
+    }
+  }`;
+  const read = `query ($id: ID!) { snippet(id: $id) { ${fields} } }`;
+  const input = {
+    title: "  Example  ",
+    language: "SQL",
+    code: "  SELECT 1;\n",
+    tags: [" SQL ", "sql"],
+  };
+  const created = await send(a1, create, { input });
+  assert.equal(created.errors, undefined, JSON.stringify(created.errors));
+  const saved = created.data.createSnippet;
+  assert.equal(saved.__typename, "Snippet");
+  assert.equal(saved.visibility, "PRIVATE");
+  assert.equal(saved.title, "Example");
+  assert.equal(saved.code, input.code);
+  assert.equal(saved.createdAt, new Date(saved.createdAt).toISOString());
+  assert.deepStrictEqual(
+    saved.tags.map((tag) => tag.name),
+    ["sql"],
+  );
+  const { id } = saved;
+  const own = await send(a1, read, { id });
+  const { __typename, ...expected } = saved;
+  assert.deepStrictEqual(own, { data: { snippet: expected } });
+  assert.deepStrictEqual(await send(b, read, { id }), {
+    data: { snippet: null },
+  });
+  assert.equal(
+    (await send(a1, read, { id: saved.tags[0].id })).errors[0].extensions.code,
+    "BAD_USER_INPUT",
+  );
+  assert.equal(
+    (await send(null, create, { input })).errors[0].extensions.code,
+    "UNAUTHENTICATED",
+  );
+
+  const rejected = await send(a1, create, {
+    input: { ...input, code: " \n", tags: ["unused"] },
+  });
+  const failure = rejected.data.createSnippet;
+  assert.deepStrictEqual(
+    [failure.__typename, failure.field, failure.reason],
+    ["ValidationError", "code", "INVALID_INPUT"],
+  );
+  const counts = await pool.query(
+    `
+    SELECT (SELECT count(*)::int FROM snippets WHERE owner_id = $1) AS snippets,
+           (SELECT count(*)::int FROM tags WHERE owner_id = $1) AS tags,
+           (SELECT count(*)::int FROM snippet_tags WHERE owner_id = $1) AS links
+  `,
+    [alice.id],
+  );
+  assert.deepStrictEqual(counts.rows[0], { snippets: 1, tags: 1, links: 1 });
 
   const viewer = (cookie) => request("/viewer", { cookie });
   const sessions = async (cookie) => {
@@ -199,6 +268,10 @@ test("private viewer and session isolation", async (t) => {
     bob.id,
   ]);
   assert.equal((await viewer(b)).status, 403);
+  assert.equal(
+    (await send(b, read, { id })).errors[0].extensions.code,
+    "FORBIDDEN",
+  );
   await pool.query(
     "UPDATE session SET expires_at = timestamp '2000-01-01 00:00:00' WHERE user_id = $1",
     [alice.id],

@@ -1,11 +1,28 @@
 import { readFileSync } from "node:fs";
+import { GraphQLError } from "graphql";
+import { createSchema, createYoga } from "graphql-yoga";
 import { resolveViewerProfile } from "../auth/session.js";
 import type { Resolvers } from "./generated/resolvers.js";
-import { createSchema, createYoga } from "graphql-yoga";
+import { createSnippet, readSnippet } from "./snippets.js";
+import { dateTime } from "./values.js";
 
 type GraphQLContext = {
   viewer: Awaited<ReturnType<typeof resolveViewerProfile>>;
 };
+
+function ownerId({ viewer }: GraphQLContext) {
+  if (!viewer) {
+    throw new GraphQLError("Sign in to access your library.", {
+      extensions: { code: "UNAUTHENTICATED" },
+    });
+  }
+  if (!viewer.emailVerified) {
+    throw new GraphQLError("Verify your email to access your library.", {
+      extensions: { code: "FORBIDDEN" },
+    });
+  }
+  return viewer.id;
+}
 
 const typeDefs = readFileSync(
   new URL(import.meta.resolve("@deptrix/graphql/schema.graphql")),
@@ -13,8 +30,17 @@ const typeDefs = readFileSync(
 );
 
 const resolvers = {
+  DateTime: dateTime,
   Query: {
-    viewer: (_parent, _args, context) => context.viewer,
+    viewer: (_parent, _args, ctx) => ctx.viewer,
+    snippet: (_parent, { id }, ctx) => readSnippet(ownerId(ctx), id),
+  },
+  Mutation: {
+    createSnippet: (_parent, { input }, ctx) =>
+      createSnippet(ownerId(ctx), input),
+  },
+  CreateSnippetResult: {
+    __resolveType: (result) => result.__typename ?? null,
   },
 } satisfies Resolvers<GraphQLContext>;
 
