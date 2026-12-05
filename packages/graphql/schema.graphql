@@ -46,6 +46,7 @@ type Tag {
   name: String!
   createdAt: DateTime!
   updatedAt: DateTime!
+  snippetCount: Int!
 }
 
 type Snippet {
@@ -90,6 +91,8 @@ input UpdateSnippetInput {
 }
 
 union UpdateSnippetResult = Snippet | ValidationError
+union SetSnippetTagsResult = Snippet | ValidationError
+union RenameTagResult = Tag | ValidationError
 
 type Query {
   viewer: Viewer
@@ -100,4 +103,7 @@ type Mutation {
   createSnippet(input: CreateSnippetInput!): CreateSnippetResult!
   updateSnippet(id: ID!, input: UpdateSnippetInput!): UpdateSnippetResult!
   deleteSnippet(id: ID!): Boolean!
+  setSnippetTags(snippetId: ID!, tags: [String!]!): SetSnippetTagsResult!
+  renameTag(id: ID!, name: String!): RenameTagResult!
+  deleteTag(id: ID!): Boolean!
 }

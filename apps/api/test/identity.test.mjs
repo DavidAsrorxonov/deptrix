@@ -331,6 +331,95 @@ test("private viewer and session isolation", async (t) => {
   );
   assert.deepStrictEqual(remaining.rows[0], { links: 0, tags: 1 });
 
+  await t.test("reusable tags stay inside one owner's library", async () => {
+    const tagFields = "id name snippetCount";
+    const set = `mutation ($id: ID!, $names: [String!]!) {
+        setSnippetTags(snippetId: $id, tags: $names) {
+          __typename
+          ... on Snippet { id updatedAt tags { ${tagFields} } }
+          ... on ValidationError { code }
+        }
+      }`;
+    const rename = `mutation ($id: ID!, $name: String!) {
+        renameTag(id: $id, name: $name) {
+          __typename
+          ... on Tag { ${tagFields} }
+          ... on ValidationError { code }
+        }
+      }`;
+    const drop = "mutation ($id: ID!) { deleteTag(id: $id) }";
+    const lookup = `query ($id: ID!) { snippet(id: $id) { id updatedAt tags { ${tagFields} } } }`;
+    async function call(cookie, query, variables) {
+      const result = await send(cookie, query, variables);
+      assert.equal(result.errors, undefined, JSON.stringify(result.errors));
+      return result.data;
+    }
+    async function make(cookie, names) {
+      const data = await call(cookie, create, {
+        input: { ...input, tags: names },
+      });
+      assert.equal(data.createSnippet.__typename, "Snippet");
+      return data.createSnippet.id;
+    }
+    const first = await make(a1, [" SQL "]);
+    const second = await make(a1, []);
+    const other = await make(b, ["sql"]);
+    const setTags = async (cookie, id, names) =>
+      (await call(cookie, set, { id, names })).setSnippetTags;
+    const renameOne = async (cookie, id, name) =>
+      (await call(cookie, rename, { id, name })).renameTag;
+    const readOne = async (cookie, id) =>
+      (await call(cookie, lookup, { id })).snippet;
+
+    const attached = await setTags(a1, second, ["sql", "SQL", "web"]);
+    const shared = attached.tags.find((tag) => tag.name === "sql");
+    const web = attached.tags.find((tag) => tag.name === "web");
+    assert.equal(shared.snippetCount, 2);
+    assert.equal(web.snippetCount, 1);
+    assert.deepStrictEqual((await readOne(a1, first)).tags, [shared]);
+    const bobTag = (await readOne(b, other)).tags[0];
+    assert.notEqual(bobTag.id, shared.id);
+    assert.equal(bobTag.snippetCount, 1);
+    assert.equal(
+      (await setTags(a1, second, [" WEB ", "sql"])).updatedAt,
+      attached.updatedAt,
+    );
+    assert.equal((await setTags(b, second, [])).code, "NOT_FOUND");
+    assert.equal((await renameOne(b, shared.id, "mine")).code, "NOT_FOUND");
+    assert.equal((await call(b, drop, { id: shared.id })).deleteTag, false);
+    assert.equal((await setTags(a1, second, [" "])).code, "INVALID_INPUT");
+    assert.equal(
+      (
+        await setTags(
+          a1,
+          second,
+          Array.from({ length: 21 }, (_, i) => String(i)),
+        )
+      ).code,
+      "LIMIT_EXCEEDED",
+    );
+    assert.equal((await renameOne(a1, shared.id, " WEB ")).code, "CONFLICT");
+    const renamed = await renameOne(a1, shared.id, " Database ");
+    assert.deepStrictEqual(renamed, {
+      __typename: "Tag",
+      id: shared.id,
+      name: "database",
+      snippetCount: 2,
+    });
+    assert.deepStrictEqual((await setTags(a1, second, [])).tags, []);
+    assert.equal((await readOne(a1, first)).tags[0].snippetCount, 1);
+    assert.equal((await renameOne(a1, web.id, "web")).snippetCount, 0);
+
+    const before = await readOne(a1, first);
+    assert.equal((await call(a1, drop, { id: shared.id })).deleteTag, true);
+    assert.equal((await call(a1, drop, { id: shared.id })).deleteTag, false);
+    const after = await readOne(a1, first);
+    assert.equal(after.id, first);
+    assert.deepStrictEqual(after.tags, []);
+    assert.ok(Date.parse(after.updatedAt) > Date.parse(before.updatedAt));
+    assert.deepStrictEqual((await readOne(b, other)).tags, [bobTag]);
+  });
+
   const viewer = (cookie) => request("/viewer", { cookie });
   const sessions = async (cookie) => {
     const res = await request("/list-sessions", { cookie });

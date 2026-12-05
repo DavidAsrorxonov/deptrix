@@ -3,14 +3,24 @@ import { GraphQLError } from "graphql";
 import { createSchema, createYoga } from "graphql-yoga";
 import { resolveViewerProfile } from "../auth/session.js";
 import type { Resolvers } from "./generated/resolvers.js";
-import { createSnippet, deleteSnippet, readSnippet, updateSnippet } from "./snippets.js";
+import {
+  createSnippet,
+  deleteSnippet,
+  deleteTag,
+  readSnippet,
+  renameTag,
+  setSnippetTags,
+  updateSnippet,
+} from "./snippets.js";
+import { makeTagCounts } from "./tags.js";
 import { dateTime } from "./values.js";
 
 type GraphQLContext = {
+  tagCounts: ReturnType<typeof makeTagCounts>;
   viewer: Awaited<ReturnType<typeof resolveViewerProfile>>;
 };
 
-function ownerId({ viewer }: GraphQLContext) {
+function ownerId({ viewer }: Pick<GraphQLContext, "viewer">) {
   if (!viewer) {
     throw new GraphQLError("Sign in to access your library.", {
       extensions: { code: "UNAUTHENTICATED" },
@@ -36,11 +46,25 @@ const resolvers = {
     snippet: (_parent, { id }, ctx) => readSnippet(ownerId(ctx), id),
   },
   Mutation: {
+    setSnippetTags: (_parent, { snippetId, tags }, ctx) =>
+      setSnippetTags(ownerId(ctx), snippetId, tags),
+    renameTag: (_parent, { id, name }, ctx) =>
+      renameTag(ownerId(ctx), id, name),
+    deleteTag: (_parent, { id }, ctx) => deleteTag(ownerId(ctx), id),
     createSnippet: (_parent, { input }, ctx) =>
       createSnippet(ownerId(ctx), input),
     updateSnippet: (_parent, { id, input }, ctx) =>
       updateSnippet(ownerId(ctx), id, input),
     deleteSnippet: (_parent, { id }, ctx) => deleteSnippet(ownerId(ctx), id),
+  },
+  Tag: {
+    snippetCount: (tag, _args, ctx) => ctx.tagCounts.load(tag.rowId),
+  },
+  RenameTagResult: {
+    __resolveType: (result) => result.__typename ?? null,
+  },
+  SetSnippetTagsResult: {
+    __resolveType: (result) => result.__typename ?? null,
   },
   CreateSnippetResult: {
     __resolveType: (result) => result.__typename ?? null,
@@ -57,7 +81,8 @@ export const yoga = createYoga({
   cors: false,
   batching: false,
   maskedErrors: { isDev: false },
-  context: async ({ request }): Promise<GraphQLContext> => ({
-    viewer: await resolveViewerProfile(request.headers),
-  }),
+  context: async ({ request }): Promise<GraphQLContext> => {
+    const viewer = await resolveViewerProfile(request.headers);
+    return { viewer, tagCounts: makeTagCounts(() => ownerId({ viewer })) };
+  },
 });

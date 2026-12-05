@@ -18,6 +18,19 @@ const text = z
   );
 const length = (s: string) => [...s].length;
 
+export const tagName = text
+  .transform((s) =>
+    s.trim().normalize("NFC").toLowerCase().normalize("NFC").trim(),
+  )
+  .refine(
+    (s) => length(s) >= 1 && length(s) <= 40,
+    "Use tag names of 1-40 characters.",
+  );
+
+export const tagNames = z
+  .array(tagName)
+  .transform((names) => [...new Set(names)]);
+
 export const snippetInput = z.object({
   title: text
     .transform((s) => s.trim())
@@ -44,18 +57,7 @@ export const snippetInput = z.object({
     (s) => s.trim() !== "" && Buffer.byteLength(s, "utf8") <= 65_536,
     "Enter non-blank code of at most 65,536 UTF-8 bytes.",
   ),
-  tags: z
-    .array(
-      text
-        .transform((s) =>
-          s.trim().normalize("NFC").toLowerCase().normalize("NFC").trim(),
-        )
-        .refine(
-          (s) => length(s) >= 1 && length(s) <= 40,
-          "Use tag names of 1–40 characters.",
-        ),
-    )
-    .transform((names) => [...new Set(names)]),
+  tags: tagNames,
 });
 
 export const snippetPatch = snippetInput

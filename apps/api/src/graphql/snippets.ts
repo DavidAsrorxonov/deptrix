@@ -6,30 +6,41 @@ import type {
   CreateSnippetInput,
   UpdateSnippetInput,
 } from "./generated/resolvers.js";
-import { problem, snippetInput, updateInput } from "./snippet-input.js";
+import {
+  problem,
+  snippetInput,
+  tagName,
+  tagNames,
+  updateInput,
+} from "./snippet-input.js";
+import {
+  addLinks,
+  presentTag,
+  resolveLabels,
+  type TagRow,
+  type Transaction,
+} from "./tags.js";
 import { decodeId, encodeId } from "./values.js";
 
 const { snippets, tags, snippetTags, snippetDependencies } = appSchema;
 type SnippetRow = typeof snippets.$inferSelect;
-type TagRow = typeof tags.$inferSelect;
 
-const editableFields = ["title", "description", "filename", "language", "code"] as const;
+const editableFields = [
+  "title",
+  "description",
+  "filename",
+  "language",
+  "code",
+] as const;
 
 function present(row: SnippetRow, labels: TagRow[]) {
   return {
     __typename: "Snippet" as const,
     ...row,
     id: encodeId("Snippet", row.id),
-    tags: labels.map((tag) => ({
-      id: encodeId("Tag", tag.id),
-      name: tag.name,
-      createdAt: tag.createdAt,
-      updatedAt: tag.updated_at,
-    })),
+    tags: labels.map(presentTag),
   };
 }
-
-type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 async function withOwnerWrite<T>(
   ownerId: string,
@@ -102,9 +113,6 @@ export async function createSnippet(
     return problem("INVALID_INPUT", String(issue.path[0]), issue.message);
   }
   const { tags: names, ...content } = parsed.data;
-  if (names.length > 20)
-    return problem("LIMIT_EXCEEDED", "tags", "Use at most 20 distinct tags.");
-
   return withOwnerWrite(ownerId, async (tx) => {
     if ((await tx.$count(snippets, eq(snippets.ownerId, ownerId))) >= 2000) {
       return problem(
@@ -113,49 +121,13 @@ export async function createSnippet(
         "Your library has reached 2,000 snippets.",
       );
     }
-
-    let labels: TagRow[] = [];
-    if (names.length) {
-      const matches = and(eq(tags.ownerId, ownerId), inArray(tags.name, names));
-      const loadTags = () =>
-        tx
-          .select()
-          .from(tags)
-          .where(matches)
-          .orderBy(asc(tags.name), asc(tags.id));
-      labels = await loadTags();
-      const existing = new Set(labels.map((tag) => tag.name));
-      const missing = names.filter((name) => !existing.has(name));
-      if (missing.length) {
-        const used = await tx.$count(tags, eq(tags.ownerId, ownerId));
-        if (used + missing.length > 500) {
-          return problem(
-            "LIMIT_EXCEEDED",
-            "tags",
-            "Your library can have at most 500 tags.",
-          );
-        }
-        await tx
-          .insert(tags)
-          .values(missing.map((name) => ({ ownerId, name })))
-          .onConflictDoNothing({ target: [tags.ownerId, tags.name] });
-        labels = await loadTags();
-      }
-    }
-
+    const labels = await resolveLabels(tx, ownerId, names);
+    if (!Array.isArray(labels)) return labels;
     const [row] = await tx
       .insert(snippets)
       .values({ ...content, ownerId })
       .returning();
-    if (labels.length) {
-      await tx.insert(snippetTags).values(
-        labels.map((tag) => ({
-          ownerId,
-          snippetId: row.id,
-          tagId: tag.id,
-        })),
-      );
-    }
+    await addLinks(tx, ownerId, row.id, labels);
     return present(row, labels);
   });
 }
@@ -237,6 +209,121 @@ export async function deleteSnippet(ownerId: string, opaqueId: string) {
       .where(and(eq(snippets.ownerId, ownerId), eq(snippets.id, id)))
       .returning({ id: snippets.id });
 
+    return deleted.length === 1;
+  });
+}
+
+export async function setSnippetTags(
+  ownerId: string,
+  opaqueId: string,
+  input: string[],
+) {
+  const id = decodeId("Snippet", opaqueId);
+  const parsed = tagNames.safeParse(input);
+  if (!parsed.success)
+    return problem("INVALID_INPUT", "tags", parsed.error.issues[0].message);
+
+  return withOwnerWrite(ownerId, async (tx) => {
+    const owned = and(eq(snippets.ownerId, ownerId), eq(snippets.id, id));
+    const [snippet] = await tx.select().from(snippets).where(owned);
+    if (!snippet)
+      return problem("NOT_FOUND", "snippetId", "Snippet not found.");
+
+    const wanted = await resolveLabels(tx, ownerId, parsed.data);
+    if (!Array.isArray(wanted)) return wanted;
+    const current = await loadLabels(tx, ownerId, id);
+    const oldIds = new Set(current.map((tag) => tag.id));
+    const newIds = new Set(wanted.map((tag) => tag.id));
+    const added = wanted.filter((tag) => !oldIds.has(tag.id));
+    const removed = current
+      .filter((tag) => !newIds.has(tag.id))
+      .map((tag) => tag.id);
+    if (!added.length && !removed.length) return present(snippet, wanted);
+
+    if (removed.length) {
+      await tx
+        .delete(snippetTags)
+        .where(
+          and(
+            eq(snippetTags.ownerId, ownerId),
+            eq(snippetTags.snippetId, id),
+            inArray(snippetTags.tagId, removed),
+          ),
+        );
+    }
+    await addLinks(tx, ownerId, id, added);
+    const [updated] = await tx
+      .update(snippets)
+      .set({ updatedAt: nextUpdatedAt })
+      .where(owned)
+      .returning();
+    return present(updated, wanted);
+  });
+}
+
+async function touchTaggedSnippets(
+  tx: Transaction,
+  ownerId: string,
+  tagId: string,
+) {
+  const linked = tx
+    .select({ id: snippetTags.snippetId })
+    .from(snippetTags)
+    .where(and(eq(snippetTags.ownerId, ownerId), eq(snippetTags.tagId, tagId)));
+  await tx
+    .update(snippets)
+    .set({ updatedAt: nextUpdatedAt })
+    .where(and(eq(snippets.ownerId, ownerId), inArray(snippets.id, linked)));
+}
+
+export async function renameTag(
+  ownerId: string,
+  opaqueId: string,
+  input: string,
+) {
+  const id = decodeId("Tag", opaqueId);
+  const parsed = tagName.safeParse(input);
+  if (!parsed.success)
+    return problem("INVALID_INPUT", "name", parsed.error.issues[0].message);
+
+  return withOwnerWrite(ownerId, async (tx) => {
+    const owned = and(eq(tags.ownerId, ownerId), eq(tags.id, id));
+    const [current] = await tx.select().from(tags).where(owned);
+    if (!current) return problem("NOT_FOUND", "id", "Tag not found.");
+    if (current.name === parsed.data) return presentTag(current);
+
+    const [collision] = await tx
+      .select({ id: tags.id })
+      .from(tags)
+      .where(and(eq(tags.ownerId, ownerId), eq(tags.name, parsed.data)));
+    if (collision)
+      return problem(
+        "CONFLICT",
+        "name",
+        "You already have a tag with that name.",
+      );
+
+    const [updated] = await tx
+      .update(tags)
+      .set({
+        name: parsed.data,
+        updated_at: sql`greatest(date_trunc('milliseconds', clock_timestamp()), ${tags.updated_at} + interval '1 millisecond')`,
+      })
+      .where(owned)
+      .returning();
+    await touchTaggedSnippets(tx, ownerId, id);
+    return presentTag(updated);
+  });
+}
+
+export async function deleteTag(ownerId: string, opaqueId: string) {
+  const id = decodeId("Tag", opaqueId);
+  return withOwnerWrite(ownerId, async (tx) => {
+    await touchTaggedSnippets(tx, ownerId, id);
+    const deleted = await tx
+      .delete(tags)
+      .where(and(eq(tags.ownerId, ownerId), eq(tags.id, id)))
+      .returning({ id: tags.id });
     return deleted.length === 1;
   });
 }

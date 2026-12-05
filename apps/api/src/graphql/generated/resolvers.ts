@@ -1,4 +1,5 @@
 import type { GraphQLResolveInfo, GraphQLScalarType, GraphQLScalarTypeConfig } from 'graphql';
+import type { TagView } from '../tags.js';
 export type Maybe<T> = T | null;
 export type InputMaybe<T> = Maybe<T>;
 export type Exact<T extends { [key: string]: unknown }> = { [K in keyof T]: T[K] };
@@ -6,6 +7,7 @@ export type MakeOptional<T, K extends keyof T> = Omit<T, K> & { [SubKey in K]?: 
 export type MakeMaybe<T, K extends keyof T> = Omit<T, K> & { [SubKey in K]: Maybe<T[SubKey]> };
 export type MakeEmpty<T extends { [key: string]: unknown }, K extends keyof T> = { [_ in K]?: never };
 export type Incremental<T> = T | { [P in keyof T]?: P extends ' $fragmentName' | '__typename' ? T[P] : never };
+export type Omit<T, K extends keyof T> = Pick<T, Exclude<keyof T, K>>;
 export type RequireFields<T, K extends keyof T> = Omit<T, K> & { [P in K]-?: NonNullable<T[P]> };
 /** All built-in and custom scalars, mapped to their actual values */
 export type Scalars = {
@@ -32,6 +34,9 @@ export type Mutation = {
   __typename?: 'Mutation';
   createSnippet: CreateSnippetResult;
   deleteSnippet: Scalars['Boolean']['output'];
+  deleteTag: Scalars['Boolean']['output'];
+  renameTag: RenameTagResult;
+  setSnippetTags: SetSnippetTagsResult;
   updateSnippet: UpdateSnippetResult;
 };
 
@@ -43,6 +48,23 @@ export type MutationCreateSnippetArgs = {
 
 export type MutationDeleteSnippetArgs = {
   id: Scalars['ID']['input'];
+};
+
+
+export type MutationDeleteTagArgs = {
+  id: Scalars['ID']['input'];
+};
+
+
+export type MutationRenameTagArgs = {
+  id: Scalars['ID']['input'];
+  name: Scalars['String']['input'];
+};
+
+
+export type MutationSetSnippetTagsArgs = {
+  snippetId: Scalars['ID']['input'];
+  tags: Array<Scalars['String']['input']>;
 };
 
 
@@ -61,6 +83,10 @@ export type Query = {
 export type QuerySnippetArgs = {
   id: Scalars['ID']['input'];
 };
+
+export type RenameTagResult = Tag | ValidationError;
+
+export type SetSnippetTagsResult = Snippet | ValidationError;
 
 export type Snippet = {
   __typename?: 'Snippet';
@@ -107,6 +133,7 @@ export type Tag = {
   createdAt: Scalars['DateTime']['output'];
   id: Scalars['ID']['output'];
   name: Scalars['String']['output'];
+  snippetCount: Scalars['Int']['output'];
   updatedAt: Scalars['DateTime']['output'];
 };
 
@@ -215,11 +242,19 @@ export type DirectiveResolverFn<TResult = Record<PropertyKey, never>, TParent = 
 /** Mapping of union types */
 export type ResolversUnionTypes<_RefType extends Record<string, unknown>> = {
   CreateSnippetResult:
-    | ( Snippet )
+    | ( Omit<Snippet, 'tags'> & { tags: Array<_RefType['Tag']> } )
+    | ( ValidationError )
+  ;
+  RenameTagResult:
+    | ( TagView )
+    | ( ValidationError )
+  ;
+  SetSnippetTagsResult:
+    | ( Omit<Snippet, 'tags'> & { tags: Array<_RefType['Tag']> } )
     | ( ValidationError )
   ;
   UpdateSnippetResult:
-    | ( Snippet )
+    | ( Omit<Snippet, 'tags'> & { tags: Array<_RefType['Tag']> } )
     | ( ValidationError )
   ;
 };
@@ -232,13 +267,16 @@ export type ResolversTypes = {
   CreateSnippetResult: ResolverTypeWrapper<ResolversUnionTypes<ResolversTypes>['CreateSnippetResult']>;
   DateTime: ResolverTypeWrapper<Scalars['DateTime']['output']>;
   ID: ResolverTypeWrapper<Scalars['ID']['output']>;
+  Int: ResolverTypeWrapper<Scalars['Int']['output']>;
   Mutation: ResolverTypeWrapper<Record<PropertyKey, never>>;
   Query: ResolverTypeWrapper<Record<PropertyKey, never>>;
-  Snippet: ResolverTypeWrapper<Snippet>;
+  RenameTagResult: ResolverTypeWrapper<ResolversUnionTypes<ResolversTypes>['RenameTagResult']>;
+  SetSnippetTagsResult: ResolverTypeWrapper<ResolversUnionTypes<ResolversTypes>['SetSnippetTagsResult']>;
+  Snippet: ResolverTypeWrapper<Omit<Snippet, 'tags'> & { tags: Array<ResolversTypes['Tag']> }>;
   SnippetLanguage: SnippetLanguage;
   SnippetVisibility: SnippetVisibility;
   String: ResolverTypeWrapper<Scalars['String']['output']>;
-  Tag: ResolverTypeWrapper<Tag>;
+  Tag: ResolverTypeWrapper<TagView>;
   UpdateSnippetInput: UpdateSnippetInput;
   UpdateSnippetResult: ResolverTypeWrapper<ResolversUnionTypes<ResolversTypes>['UpdateSnippetResult']>;
   ValidationError: ResolverTypeWrapper<ValidationError>;
@@ -253,11 +291,14 @@ export type ResolversParentTypes = {
   CreateSnippetResult: ResolversUnionTypes<ResolversParentTypes>['CreateSnippetResult'];
   DateTime: Scalars['DateTime']['output'];
   ID: Scalars['ID']['output'];
+  Int: Scalars['Int']['output'];
   Mutation: Record<PropertyKey, never>;
   Query: Record<PropertyKey, never>;
-  Snippet: Snippet;
+  RenameTagResult: ResolversUnionTypes<ResolversParentTypes>['RenameTagResult'];
+  SetSnippetTagsResult: ResolversUnionTypes<ResolversParentTypes>['SetSnippetTagsResult'];
+  Snippet: Omit<Snippet, 'tags'> & { tags: Array<ResolversParentTypes['Tag']> };
   String: Scalars['String']['output'];
-  Tag: Tag;
+  Tag: TagView;
   UpdateSnippetInput: UpdateSnippetInput;
   UpdateSnippetResult: ResolversUnionTypes<ResolversParentTypes>['UpdateSnippetResult'];
   ValidationError: ValidationError;
@@ -275,12 +316,23 @@ export interface DateTimeScalarConfig extends GraphQLScalarTypeConfig<ResolversT
 export type MutationResolvers<ContextType = any, ParentType extends ResolversParentTypes['Mutation'] = ResolversParentTypes['Mutation']> = {
   createSnippet?: Resolver<ResolversTypes['CreateSnippetResult'], ParentType, ContextType, RequireFields<MutationCreateSnippetArgs, 'input'>>;
   deleteSnippet?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, RequireFields<MutationDeleteSnippetArgs, 'id'>>;
+  deleteTag?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, RequireFields<MutationDeleteTagArgs, 'id'>>;
+  renameTag?: Resolver<ResolversTypes['RenameTagResult'], ParentType, ContextType, RequireFields<MutationRenameTagArgs, 'id' | 'name'>>;
+  setSnippetTags?: Resolver<ResolversTypes['SetSnippetTagsResult'], ParentType, ContextType, RequireFields<MutationSetSnippetTagsArgs, 'snippetId' | 'tags'>>;
   updateSnippet?: Resolver<ResolversTypes['UpdateSnippetResult'], ParentType, ContextType, RequireFields<MutationUpdateSnippetArgs, 'id' | 'input'>>;
 };
 
 export type QueryResolvers<ContextType = any, ParentType extends ResolversParentTypes['Query'] = ResolversParentTypes['Query']> = {
   snippet?: Resolver<Maybe<ResolversTypes['Snippet']>, ParentType, ContextType, RequireFields<QuerySnippetArgs, 'id'>>;
   viewer?: Resolver<Maybe<ResolversTypes['Viewer']>, ParentType, ContextType>;
+};
+
+export type RenameTagResultResolvers<ContextType = any, ParentType extends ResolversParentTypes['RenameTagResult'] = ResolversParentTypes['RenameTagResult']> = {
+  __resolveType: TypeResolveFn<'Tag' | 'ValidationError', ParentType, ContextType>;
+};
+
+export type SetSnippetTagsResultResolvers<ContextType = any, ParentType extends ResolversParentTypes['SetSnippetTagsResult'] = ResolversParentTypes['SetSnippetTagsResult']> = {
+  __resolveType: TypeResolveFn<'Snippet' | 'ValidationError', ParentType, ContextType>;
 };
 
 export type SnippetResolvers<ContextType = any, ParentType extends ResolversParentTypes['Snippet'] = ResolversParentTypes['Snippet']> = {
@@ -303,7 +355,9 @@ export type TagResolvers<ContextType = any, ParentType extends ResolversParentTy
   createdAt?: Resolver<ResolversTypes['DateTime'], ParentType, ContextType>;
   id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
   name?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  snippetCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   updatedAt?: Resolver<ResolversTypes['DateTime'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 };
 
 export type UpdateSnippetResultResolvers<ContextType = any, ParentType extends ResolversParentTypes['UpdateSnippetResult'] = ResolversParentTypes['UpdateSnippetResult']> = {
@@ -330,6 +384,8 @@ export type Resolvers<ContextType = any> = {
   DateTime?: GraphQLScalarType;
   Mutation?: MutationResolvers<ContextType>;
   Query?: QueryResolvers<ContextType>;
+  RenameTagResult?: RenameTagResultResolvers<ContextType>;
+  SetSnippetTagsResult?: SetSnippetTagsResultResolvers<ContextType>;
   Snippet?: SnippetResolvers<ContextType>;
   Tag?: TagResolvers<ContextType>;
   UpdateSnippetResult?: UpdateSnippetResultResolvers<ContextType>;
