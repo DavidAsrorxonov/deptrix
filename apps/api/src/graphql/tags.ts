@@ -22,6 +22,15 @@ export function presentTag(tag: TagRow) {
 
 export type TagView = ReturnType<typeof presentTag>;
 
+export async function readTagById(ownerId: string, id: string) {
+  const [tag] = await db
+    .select()
+    .from(tags)
+    .where(and(eq(tags.ownerId, ownerId), eq(tags.id, id)));
+
+  return tag ? presentTag(tag) : null;
+}
+
 export async function resolveLabels(
   tx: Transaction,
   ownerId: string,

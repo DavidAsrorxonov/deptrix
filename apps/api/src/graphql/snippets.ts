@@ -16,11 +16,12 @@ import {
 import {
   addLinks,
   presentTag,
+  readTagById,
   resolveLabels,
   type TagRow,
   type Transaction,
 } from "./tags.js";
-import { decodeId, encodeId } from "./values.js";
+import { decodeId, decodeNodeId, encodeId } from "./values.js";
 
 const { snippets, tags, snippetTags, snippetDependencies } = appSchema;
 type SnippetRow = typeof snippets.$inferSelect;
@@ -88,19 +89,33 @@ const nextUpdatedAt = sql`greatest(
   ${snippets.updatedAt} + interval '1 millisecond'
 )`;
 
-export async function readSnippet(ownerId: string, opaqueId: string) {
-  const id = decodeId("Snippet", opaqueId);
+async function readSnippetById(ownerId: string, id: string) {
   return db.transaction(
     async (tx) => {
       const [row] = await tx
         .select()
         .from(snippets)
         .where(and(eq(snippets.ownerId, ownerId), eq(snippets.id, id)));
+
       if (!row) return null;
       return present(row, await loadLabels(tx, ownerId, id));
     },
     { isolationLevel: "repeatable read", accessMode: "read only" },
   );
+}
+
+export async function readSnippet(ownerId: string, opaqueId: string) {
+  return readSnippetById(ownerId, decodeId("Snippet", opaqueId));
+}
+
+export function readNode(ownerId: string, opaqueId: string) {
+  const { kind, uuid } = decodeNodeId(opaqueId);
+  switch (kind) {
+    case "Snippet":
+      return readSnippetById(ownerId, uuid);
+    case "Tag":
+      return readTagById(ownerId, uuid);
+  }
 }
 
 export async function createSnippet(

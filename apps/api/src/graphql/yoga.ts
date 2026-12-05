@@ -7,6 +7,7 @@ import {
   createSnippet,
   deleteSnippet,
   deleteTag,
+  readNode,
   readSnippet,
   renameTag,
   setSnippetTags,
@@ -44,6 +45,10 @@ const resolvers = {
   Query: {
     viewer: (_parent, _args, ctx) => ctx.viewer,
     snippet: (_parent, { id }, ctx) => readSnippet(ownerId(ctx), id),
+    node: (_parent, { id }, ctx) => readNode(ownerId(ctx), id),
+  },
+  Node: {
+    __resolveType: (result) => result.__typename ?? null,
   },
   Mutation: {
     setSnippetTags: (_parent, { snippetId, tags }, ctx) =>

@@ -73,10 +73,22 @@ export type MutationUpdateSnippetArgs = {
   input: UpdateSnippetInput;
 };
 
+export type Node = {
+  createdAt: Scalars['DateTime']['output'];
+  id: Scalars['ID']['output'];
+  updatedAt: Scalars['DateTime']['output'];
+};
+
 export type Query = {
   __typename?: 'Query';
+  node?: Maybe<Node>;
   snippet?: Maybe<Snippet>;
   viewer?: Maybe<Viewer>;
+};
+
+
+export type QueryNodeArgs = {
+  id: Scalars['ID']['input'];
 };
 
 
@@ -88,7 +100,7 @@ export type RenameTagResult = Tag | ValidationError;
 
 export type SetSnippetTagsResult = Snippet | ValidationError;
 
-export type Snippet = {
+export type Snippet = Node & {
   __typename?: 'Snippet';
   code: Scalars['String']['output'];
   createdAt: Scalars['DateTime']['output'];
@@ -128,7 +140,7 @@ export type SnippetVisibility =
   | 'PRIVATE'
   | 'PUBLIC';
 
-export type Tag = {
+export type Tag = Node & {
   __typename?: 'Tag';
   createdAt: Scalars['DateTime']['output'];
   id: Scalars['ID']['output'];
@@ -259,6 +271,13 @@ export type ResolversUnionTypes<_RefType extends Record<string, unknown>> = {
   ;
 };
 
+/** Mapping of interface types */
+export type ResolversInterfaceTypes<_RefType extends Record<string, unknown>> = {
+  Node:
+    | ( Omit<Snippet, 'tags'> & { tags: Array<_RefType['Tag']> } )
+    | ( TagView )
+  ;
+};
 
 /** Mapping between all available schema types and the resolvers types */
 export type ResolversTypes = {
@@ -269,6 +288,7 @@ export type ResolversTypes = {
   ID: ResolverTypeWrapper<Scalars['ID']['output']>;
   Int: ResolverTypeWrapper<Scalars['Int']['output']>;
   Mutation: ResolverTypeWrapper<Record<PropertyKey, never>>;
+  Node: ResolverTypeWrapper<ResolversInterfaceTypes<ResolversTypes>['Node']>;
   Query: ResolverTypeWrapper<Record<PropertyKey, never>>;
   RenameTagResult: ResolverTypeWrapper<ResolversUnionTypes<ResolversTypes>['RenameTagResult']>;
   SetSnippetTagsResult: ResolverTypeWrapper<ResolversUnionTypes<ResolversTypes>['SetSnippetTagsResult']>;
@@ -293,6 +313,7 @@ export type ResolversParentTypes = {
   ID: Scalars['ID']['output'];
   Int: Scalars['Int']['output'];
   Mutation: Record<PropertyKey, never>;
+  Node: ResolversInterfaceTypes<ResolversParentTypes>['Node'];
   Query: Record<PropertyKey, never>;
   RenameTagResult: ResolversUnionTypes<ResolversParentTypes>['RenameTagResult'];
   SetSnippetTagsResult: ResolversUnionTypes<ResolversParentTypes>['SetSnippetTagsResult'];
@@ -322,7 +343,12 @@ export type MutationResolvers<ContextType = any, ParentType extends ResolversPar
   updateSnippet?: Resolver<ResolversTypes['UpdateSnippetResult'], ParentType, ContextType, RequireFields<MutationUpdateSnippetArgs, 'id' | 'input'>>;
 };
 
+export type NodeResolvers<ContextType = any, ParentType extends ResolversParentTypes['Node'] = ResolversParentTypes['Node']> = {
+  __resolveType: TypeResolveFn<'Snippet' | 'Tag', ParentType, ContextType>;
+};
+
 export type QueryResolvers<ContextType = any, ParentType extends ResolversParentTypes['Query'] = ResolversParentTypes['Query']> = {
+  node?: Resolver<Maybe<ResolversTypes['Node']>, ParentType, ContextType, RequireFields<QueryNodeArgs, 'id'>>;
   snippet?: Resolver<Maybe<ResolversTypes['Snippet']>, ParentType, ContextType, RequireFields<QuerySnippetArgs, 'id'>>;
   viewer?: Resolver<Maybe<ResolversTypes['Viewer']>, ParentType, ContextType>;
 };
@@ -383,6 +409,7 @@ export type Resolvers<ContextType = any> = {
   CreateSnippetResult?: CreateSnippetResultResolvers<ContextType>;
   DateTime?: GraphQLScalarType;
   Mutation?: MutationResolvers<ContextType>;
+  Node?: NodeResolvers<ContextType>;
   Query?: QueryResolvers<ContextType>;
   RenameTagResult?: RenameTagResultResolvers<ContextType>;
   SetSnippetTagsResult?: SetSnippetTagsResultResolvers<ContextType>;

@@ -7,23 +7,31 @@ export function encodeId(kind: NodeKind, uuid: string) {
   return Buffer.from(`${kind}:${uuid}`).toString("base64url");
 }
 
-export function decodeId(kind: NodeKind, id: string) {
+export function decodeNodeId(
+  id: string,
+  expectedKind?: NodeKind,
+): { kind: NodeKind; uuid: string } {
   if (id.length <= 64) {
-    const [prefix, uuid] = Buffer.from(id, "base64url")
+    const [kind, uuid] = Buffer.from(id, "base64url")
       .toString("utf8")
       .split(":");
 
     if (
-      prefix === kind &&
+      (kind === "Snippet" || kind === "Tag") &&
+      (expectedKind === undefined || kind === expectedKind) &&
       z.uuid().safeParse(uuid).success &&
       encodeId(kind, uuid) === id
     ) {
-      return uuid;
+      return { kind, uuid };
     }
   }
-  throw new GraphQLError(`Expected a valid ${kind} ID.`, {
+  throw new GraphQLError(`Expected a valid ${expectedKind ?? "node"} ID.`, {
     extensions: { code: "BAD_USER_INPUT" },
   });
+}
+
+export function decodeId(kind: NodeKind, id: string) {
+  return decodeNodeId(id, kind).uuid;
 }
 
 const timestamp = z.iso.datetime({ offset: true });

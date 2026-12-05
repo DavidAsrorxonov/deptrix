@@ -1,5 +1,11 @@
 scalar DateTime
 
+interface Node {
+  id: ID!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+}
+
 enum SnippetLanguage {
   TYPESCRIPT
   JAVASCRIPT
@@ -41,7 +47,7 @@ type Viewer {
   image: String
 }
 
-type Tag {
+type Tag implements Node {
   id: ID!
   name: String!
   createdAt: DateTime!
@@ -49,7 +55,7 @@ type Tag {
   snippetCount: Int!
 }
 
-type Snippet {
+type Snippet implements Node {
   id: ID!
   title: String!
   description: String
@@ -97,6 +103,7 @@ union RenameTagResult = Tag | ValidationError
 type Query {
   viewer: Viewer
   snippet(id: ID!): Snippet
+  node(id: ID!): Node
 }
 
 type Mutation {

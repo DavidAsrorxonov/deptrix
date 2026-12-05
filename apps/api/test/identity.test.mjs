@@ -159,7 +159,8 @@ test("private viewer and session isolation", async (t) => {
       await graph(cookie ? { origin, cookie } : {}, { query, variables })
     ).json();
 
-  const fields = "id title code visibility createdAt description filename updatedAt tags { id name }";
+  const fields =
+    "id title code visibility createdAt description filename updatedAt tags { id name }";
   const create = `mutation ($input: CreateSnippetInput!) {
     createSnippet(input: $input) {
       __typename
@@ -189,6 +190,67 @@ test("private viewer and session isolation", async (t) => {
     ["sql"],
   );
   const { id } = saved;
+
+  const nodeById = "query One($id: ID!) { node(id: $id) { __typename id } }";
+
+  await t.test(
+    "node resolves private snippets and tags for their owner",
+    async () => {
+      const pair = `query Pair($snippetId: ID!, $tagId: ID!) {
+      item: node(id: $snippetId) {
+        __typename id createdAt updatedAt
+        ... on Snippet { title }
+      }
+      label: node(id: $tagId) {
+        __typename id createdAt updatedAt
+        ... on Tag { name snippetCount }
+      }
+      direct: snippet(id: $snippetId) { id }
+    }`;
+      const tag = saved.tags[0];
+      const variables = { snippetId: id, tagId: tag.id };
+      const ownNodes = await send(a1, pair, variables);
+      assert.equal(ownNodes.errors, undefined, JSON.stringify(ownNodes.errors));
+      assert.deepStrictEqual(ownNodes.data.item, {
+        __typename: "Snippet",
+        id,
+        createdAt: saved.createdAt,
+        updatedAt: saved.updatedAt,
+        title: saved.title,
+      });
+      const { createdAt, updatedAt, ...label } = ownNodes.data.label;
+      assert.equal(createdAt, new Date(createdAt).toISOString());
+      assert.equal(updatedAt, new Date(updatedAt).toISOString());
+      assert.deepStrictEqual(label, {
+        __typename: "Tag",
+        ...tag,
+        snippetCount: 1,
+      });
+      assert.deepStrictEqual(ownNodes.data.direct, { id });
+
+      assert.deepStrictEqual(await send(b, pair, variables), {
+        data: { item: null, label: null, direct: null },
+      });
+      const missing = Buffer.from("Snippet:" + randomUUID()).toString(
+        "base64url",
+      );
+      assert.deepStrictEqual(await send(a1, nodeById, { id: missing }), {
+        data: { node: null },
+      });
+
+      for (const invalid of [
+        "bad-id",
+        Buffer.from("Viewer:" + randomUUID()).toString("base64url"),
+        id + "=",
+      ]) {
+        const result = await send(a1, nodeById, { id: invalid });
+        assert.equal(result.errors[0].extensions.code, "BAD_USER_INPUT");
+      }
+      const anonymous = await send(null, nodeById, { id });
+      assert.equal(anonymous.errors[0].extensions.code, "UNAUTHENTICATED");
+    },
+  );
+
   const own = await send(a1, read, { id });
   const { __typename, ...expected } = saved;
   assert.deepStrictEqual(own, { data: { snippet: expected } });
@@ -236,7 +298,10 @@ test("private viewer and session isolation", async (t) => {
     return res.data.updateSnippet;
   };
 
-  assert.equal((await update(b, { title: "Other account" })).reason, "NOT_FOUND");
+  assert.equal(
+    (await update(b, { title: "Other account" })).reason,
+    "NOT_FOUND",
+  );
   assert.deepStrictEqual(await send(b, remove, { id }), {
     data: { deleteSnippet: false },
   });
@@ -314,7 +379,9 @@ test("private viewer and session isolation", async (t) => {
     [alice.id, source.id],
   );
   assert.equal(surviving.rows[0].edges, 0);
-  assert.ok(surviving.rows[0].updated_at.getTime() > source.updated_at.getTime());
+  assert.ok(
+    surviving.rows[0].updated_at.getTime() > source.updated_at.getTime(),
+  );
   assert.deepStrictEqual(await send(a1, remove, { id }), {
     data: { deleteSnippet: false },
   });
@@ -468,6 +535,10 @@ test("private viewer and session isolation", async (t) => {
     bob.id,
   ]);
   assert.equal((await viewer(b)).status, 403);
+  assert.equal(
+    (await send(b, nodeById, { id })).errors[0].extensions.code,
+    "FORBIDDEN",
+  );
   assert.equal(
     (await send(b, read, { id })).errors[0].extensions.code,
     "FORBIDDEN",
