@@ -3,7 +3,7 @@ import { GraphQLError } from "graphql";
 import { createSchema, createYoga } from "graphql-yoga";
 import { resolveViewerProfile } from "../auth/session.js";
 import type { Resolvers } from "./generated/resolvers.js";
-import { createSnippet, readSnippet } from "./snippets.js";
+import { createSnippet, deleteSnippet, readSnippet, updateSnippet } from "./snippets.js";
 import { dateTime } from "./values.js";
 
 type GraphQLContext = {
@@ -38,8 +38,14 @@ const resolvers = {
   Mutation: {
     createSnippet: (_parent, { input }, ctx) =>
       createSnippet(ownerId(ctx), input),
+    updateSnippet: (_parent, { id, input }, ctx) =>
+      updateSnippet(ownerId(ctx), id, input),
+    deleteSnippet: (_parent, { id }, ctx) => deleteSnippet(ownerId(ctx), id),
   },
   CreateSnippetResult: {
+    __resolveType: (result) => result.__typename ?? null,
+  },
+  UpdateSnippetResult: {
     __resolveType: (result) => result.__typename ?? null,
   },
 } satisfies Resolvers<GraphQLContext>;

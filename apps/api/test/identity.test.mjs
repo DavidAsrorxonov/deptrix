@@ -159,7 +159,7 @@ test("private viewer and session isolation", async (t) => {
       await graph(cookie ? { origin, cookie } : {}, { query, variables })
     ).json();
 
-  const fields = "id title code visibility createdAt tags { id name }";
+  const fields = "id title code visibility createdAt description filename updatedAt tags { id name }";
   const create = `mutation ($input: CreateSnippetInput!) {
     createSnippet(input: $input) {
       __typename
@@ -170,6 +170,8 @@ test("private viewer and session isolation", async (t) => {
   const read = `query ($id: ID!) { snippet(id: $id) { ${fields} } }`;
   const input = {
     title: "  Example  ",
+    description: "Original note",
+    filename: "example.sql",
     language: "SQL",
     code: "  SELECT 1;\n",
     tags: [" SQL ", "sql"],
@@ -219,6 +221,115 @@ test("private viewer and session isolation", async (t) => {
     [alice.id],
   );
   assert.deepStrictEqual(counts.rows[0], { snippets: 1, tags: 1, links: 1 });
+
+  const edit = `mutation Edit($id: ID!, $input: UpdateSnippetInput!) {
+      updateSnippet(id: $id, input: $input) {
+        __typename
+        ... on Snippet { ${fields} }
+        ... on ValidationError { field reason: code }
+      }
+    }`;
+  const remove = `mutation Remove($id: ID!) { deleteSnippet(id: $id) }`;
+  const update = async (cookie, patch) => {
+    const res = await send(cookie, edit, { id, input: patch });
+    assert.equal(res.errors, undefined, JSON.stringify(res.errors));
+    return res.data.updateSnippet;
+  };
+
+  assert.equal((await update(b, { title: "Other account" })).reason, "NOT_FOUND");
+  assert.deepStrictEqual(await send(b, remove, { id }), {
+    data: { deleteSnippet: false },
+  });
+  for (const patch of [
+    {},
+    { expectedUpdatedAt: saved.updatedAt },
+    { title: null },
+    { code: null },
+    { language: null },
+    { filename: "../bad" },
+  ]) {
+    assert.equal((await update(a1, patch)).reason, "INVALID_INPUT");
+  }
+
+  const cleared = await update(a1, {
+    description: null,
+    expectedUpdatedAt: saved.updatedAt,
+  });
+  assert.equal(cleared.__typename, "Snippet");
+  assert.equal(cleared.description, null);
+  assert.equal(cleared.filename, "example.sql");
+  assert.equal(cleared.code, input.code);
+  assert.deepStrictEqual(cleared.tags, saved.tags);
+  assert.ok(Date.parse(cleared.updatedAt) > Date.parse(saved.updatedAt));
+
+  const attempts = await Promise.all(
+    ["Draft A", "Draft B"].map((title) =>
+      update(a1, { title, expectedUpdatedAt: cleared.updatedAt }),
+    ),
+  );
+  const winner = attempts.find((result) => result.__typename === "Snippet");
+  assert.ok(winner);
+  assert.equal(
+    attempts.filter((result) => result.reason === "CONFLICT").length,
+    1,
+  );
+  const latest = await send(a1, read, { id });
+  assert.equal(latest.data.snippet.title, winner.title);
+  assert.equal(latest.data.snippet.updatedAt, winner.updatedAt);
+  const last = await update(a1, { filename: null });
+  assert.equal(last.filename, null);
+  assert.equal(last.title, winner.title);
+
+  const unchanged = await update(a1, {
+    title: last.title,
+    expectedUpdatedAt: last.updatedAt,
+  });
+  assert.equal(unchanged.updatedAt, last.updatedAt);
+
+  // Seed A → B directly until Phase 5 adds the link mutation. B is Alice’s saved snippet.
+  const dependent = await pool.query(
+    `
+      INSERT INTO snippets (owner_id, title, language, code)
+      VALUES ($1, 'Dependent', 'SQL', 'SELECT 2') RETURNING id, updated_at
+    `,
+    [alice.id],
+  );
+  const source = dependent.rows[0];
+  await pool.query(
+    `
+      INSERT INTO snippet_dependencies (owner_id, snippet_id, depends_on_id)
+      SELECT owner_id, $2, id FROM snippets WHERE owner_id = $1 AND id <> $2
+    `,
+    [alice.id, source.id],
+  );
+
+  assert.deepStrictEqual(await send(a1, remove, { id }), {
+    data: { deleteSnippet: true },
+  });
+  const surviving = await pool.query(
+    `
+      SELECT updated_at, (SELECT count(*)::int FROM snippet_dependencies WHERE owner_id = $1) AS edges
+      FROM snippets WHERE owner_id = $1 AND id = $2
+    `,
+    [alice.id, source.id],
+  );
+  assert.equal(surviving.rows[0].edges, 0);
+  assert.ok(surviving.rows[0].updated_at.getTime() > source.updated_at.getTime());
+  assert.deepStrictEqual(await send(a1, remove, { id }), {
+    data: { deleteSnippet: false },
+  });
+  assert.deepStrictEqual(await send(a1, read, { id }), {
+    data: { snippet: null },
+  });
+  assert.equal((await update(a1, { title: "Gone" })).reason, "NOT_FOUND");
+  const remaining = await pool.query(
+    `
+      SELECT (SELECT count(*)::int FROM snippet_tags WHERE owner_id = $1) AS links,
+             (SELECT count(*)::int FROM tags WHERE owner_id = $1) AS tags
+    `,
+    [alice.id],
+  );
+  assert.deepStrictEqual(remaining.rows[0], { links: 0, tags: 1 });
 
   const viewer = (cookie) => request("/viewer", { cookie });
   const sessions = async (cookie) => {

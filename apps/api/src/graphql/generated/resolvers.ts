@@ -31,11 +31,24 @@ export type CreateSnippetResult = Snippet | ValidationError;
 export type Mutation = {
   __typename?: 'Mutation';
   createSnippet: CreateSnippetResult;
+  deleteSnippet: Scalars['Boolean']['output'];
+  updateSnippet: UpdateSnippetResult;
 };
 
 
 export type MutationCreateSnippetArgs = {
   input: CreateSnippetInput;
+};
+
+
+export type MutationDeleteSnippetArgs = {
+  id: Scalars['ID']['input'];
+};
+
+
+export type MutationUpdateSnippetArgs = {
+  id: Scalars['ID']['input'];
+  input: UpdateSnippetInput;
 };
 
 export type Query = {
@@ -97,16 +110,29 @@ export type Tag = {
   updatedAt: Scalars['DateTime']['output'];
 };
 
+export type UpdateSnippetInput = {
+  code?: InputMaybe<Scalars['String']['input']>;
+  description?: InputMaybe<Scalars['String']['input']>;
+  expectedUpdatedAt?: InputMaybe<Scalars['DateTime']['input']>;
+  filename?: InputMaybe<Scalars['String']['input']>;
+  language?: InputMaybe<SnippetLanguage>;
+  title?: InputMaybe<Scalars['String']['input']>;
+};
+
+export type UpdateSnippetResult = Snippet | ValidationError;
+
 export type ValidationError = {
   __typename?: 'ValidationError';
-  code?: Maybe<ValidationErrorCode>;
+  code: ValidationErrorCode;
   field?: Maybe<Scalars['String']['output']>;
   message: Scalars['String']['output'];
 };
 
 export type ValidationErrorCode =
+  | 'CONFLICT'
   | 'INVALID_INPUT'
-  | 'LIMIT_EXCEEDED';
+  | 'LIMIT_EXCEEDED'
+  | 'NOT_FOUND';
 
 export type Viewer = {
   __typename?: 'Viewer';
@@ -192,6 +218,10 @@ export type ResolversUnionTypes<_RefType extends Record<string, unknown>> = {
     | ( Snippet )
     | ( ValidationError )
   ;
+  UpdateSnippetResult:
+    | ( Snippet )
+    | ( ValidationError )
+  ;
 };
 
 
@@ -209,6 +239,8 @@ export type ResolversTypes = {
   SnippetVisibility: SnippetVisibility;
   String: ResolverTypeWrapper<Scalars['String']['output']>;
   Tag: ResolverTypeWrapper<Tag>;
+  UpdateSnippetInput: UpdateSnippetInput;
+  UpdateSnippetResult: ResolverTypeWrapper<ResolversUnionTypes<ResolversTypes>['UpdateSnippetResult']>;
   ValidationError: ResolverTypeWrapper<ValidationError>;
   ValidationErrorCode: ValidationErrorCode;
   Viewer: ResolverTypeWrapper<Viewer>;
@@ -226,6 +258,8 @@ export type ResolversParentTypes = {
   Snippet: Snippet;
   String: Scalars['String']['output'];
   Tag: Tag;
+  UpdateSnippetInput: UpdateSnippetInput;
+  UpdateSnippetResult: ResolversUnionTypes<ResolversParentTypes>['UpdateSnippetResult'];
   ValidationError: ValidationError;
   Viewer: Viewer;
 };
@@ -240,6 +274,8 @@ export interface DateTimeScalarConfig extends GraphQLScalarTypeConfig<ResolversT
 
 export type MutationResolvers<ContextType = any, ParentType extends ResolversParentTypes['Mutation'] = ResolversParentTypes['Mutation']> = {
   createSnippet?: Resolver<ResolversTypes['CreateSnippetResult'], ParentType, ContextType, RequireFields<MutationCreateSnippetArgs, 'input'>>;
+  deleteSnippet?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, RequireFields<MutationDeleteSnippetArgs, 'id'>>;
+  updateSnippet?: Resolver<ResolversTypes['UpdateSnippetResult'], ParentType, ContextType, RequireFields<MutationUpdateSnippetArgs, 'id' | 'input'>>;
 };
 
 export type QueryResolvers<ContextType = any, ParentType extends ResolversParentTypes['Query'] = ResolversParentTypes['Query']> = {
@@ -270,8 +306,12 @@ export type TagResolvers<ContextType = any, ParentType extends ResolversParentTy
   updatedAt?: Resolver<ResolversTypes['DateTime'], ParentType, ContextType>;
 };
 
+export type UpdateSnippetResultResolvers<ContextType = any, ParentType extends ResolversParentTypes['UpdateSnippetResult'] = ResolversParentTypes['UpdateSnippetResult']> = {
+  __resolveType: TypeResolveFn<'Snippet' | 'ValidationError', ParentType, ContextType>;
+};
+
 export type ValidationErrorResolvers<ContextType = any, ParentType extends ResolversParentTypes['ValidationError'] = ResolversParentTypes['ValidationError']> = {
-  code?: Resolver<Maybe<ResolversTypes['ValidationErrorCode']>, ParentType, ContextType>;
+  code?: Resolver<ResolversTypes['ValidationErrorCode'], ParentType, ContextType>;
   field?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   message?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
@@ -292,6 +332,7 @@ export type Resolvers<ContextType = any> = {
   Query?: QueryResolvers<ContextType>;
   Snippet?: SnippetResolvers<ContextType>;
   Tag?: TagResolvers<ContextType>;
+  UpdateSnippetResult?: UpdateSnippetResultResolvers<ContextType>;
   ValidationError?: ValidationErrorResolvers<ContextType>;
   Viewer?: ViewerResolvers<ContextType>;
 };

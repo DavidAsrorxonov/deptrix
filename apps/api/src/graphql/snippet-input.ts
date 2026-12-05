@@ -57,3 +57,17 @@ export const snippetInput = z.object({
     )
     .transform((names) => [...new Set(names)]),
 });
+
+export const snippetPatch = snippetInput
+  .pick({
+    title: true,
+    description: true,
+    filename: true,
+    language: true,
+    code: true,
+  })
+  .partial();
+
+export const updateInput = snippetPatch.extend({
+  expectedUpdatedAt: z.date().optional(),
+});

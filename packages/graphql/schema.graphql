@@ -29,6 +29,8 @@ enum SnippetVisibility {
 enum ValidationErrorCode {
   INVALID_INPUT
   LIMIT_EXCEEDED
+  NOT_FOUND
+  CONFLICT
 }
 
 type Viewer {
@@ -73,10 +75,21 @@ input CreateSnippetInput {
 type ValidationError {
   field: String
   message: String!
-  code: ValidationErrorCode
+  code: ValidationErrorCode!
 }
 
 union CreateSnippetResult = Snippet | ValidationError
+
+input UpdateSnippetInput {
+  title: String
+  description: String
+  filename: String
+  language: SnippetLanguage
+  code: String
+  expectedUpdatedAt: DateTime
+}
+
+union UpdateSnippetResult = Snippet | ValidationError
 
 type Query {
   viewer: Viewer
@@ -85,4 +98,6 @@ type Query {
 
 type Mutation {
   createSnippet(input: CreateSnippetInput!): CreateSnippetResult!
+  updateSnippet(id: ID!, input: UpdateSnippetInput!): UpdateSnippetResult!
+  deleteSnippet(id: ID!): Boolean!
 }
