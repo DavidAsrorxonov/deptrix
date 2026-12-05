@@ -3,6 +3,7 @@ import { hashPassword } from "better-auth/crypto";
 import { once } from "node:events";
 import { randomBytes, randomUUID } from "node:crypto";
 import assert from "node:assert";
+import { runSnippetContract } from "./snippet-contract.mjs";
 
 test("private viewer and session isolation", async (t) => {
   const dbUrl = new URL(process.env.TEST_DATABASE_URL);
@@ -485,6 +486,14 @@ test("private viewer and session isolation", async (t) => {
     assert.deepStrictEqual(after.tags, []);
     assert.ok(Date.parse(after.updatedAt) > Date.parse(before.updatedAt));
     assert.deepStrictEqual((await readOne(b, other)).tags, [bobTag]);
+  });
+
+  await runSnippetContract(t, {
+    pool,
+    createUser,
+    signIn,
+    send,
+    operations: { create, read, edit, remove },
   });
 
   const viewer = (cookie) => request("/viewer", { cookie });

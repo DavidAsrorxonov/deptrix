@@ -31,6 +31,9 @@ jobs:
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
+      - name: Check generated GraphQL resolver types
+        run: pnpm exec graphql-codegen --config codegen.ts --check
+
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm build
@@ -38,7 +41,7 @@ jobs:
       - name: Check auth forwarding
         run: node --experimental-strip-types --test apps/web/test/auth-proxy.test.mjs
 
-      - name: Check account and session isolations
+      - name: Check sessions and the Phase 2 GraphQL contract
         env:
           DATABASE_URL_UNPOOLED: postgresql://postgres:test@127.0.0.1:5432/deptrix_ci
           TEST_DATABASE_URL: postgresql://postgres:test@127.0.0.1:5432/deptrix_ci
