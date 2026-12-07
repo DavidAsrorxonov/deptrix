@@ -70,6 +70,29 @@ type Snippet implements Node {
   tags: [Tag!]!
 }
 
+enum SortField {
+  CREATED_AT
+  UPDATED_AT
+  TITLE
+}
+
+enum SortDirection {
+  ASC
+  DESC
+}
+
+input SnippetFilterInput {
+  language: SnippetLanguage
+  tagName: String
+  search: String
+  visibility: SnippetVisibility
+}
+
+input SnippetSortInput {
+  field: SortField! = UPDATED_AT
+  direction: SortDirection! = DESC
+}
+
 input CreateSnippetInput {
   title: String!
   description: String
@@ -100,10 +123,48 @@ union UpdateSnippetResult = Snippet | ValidationError
 union SetSnippetTagsResult = Snippet | ValidationError
 union RenameTagResult = Tag | ValidationError
 
+type PageInfo {
+  startCursor: String
+  endCursor: String
+  hasNextPage: Boolean!
+  hasPreviousPage: Boolean!
+}
+
+type SnippetEdge {
+  cursor: String!
+  node: Snippet!
+}
+
+type SnippetConnection {
+  edges: [SnippetEdge!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type TagEdge {
+  cursor: String!
+  node: Tag!
+}
+
+type TagConnection {
+  edges: [TagEdge!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
 type Query {
   viewer: Viewer
   snippet(id: ID!): Snippet
   node(id: ID!): Node
+
+  snippets(
+    filter: SnippetFilterInput
+    sort: SnippetSortInput! = { field: UPDATED_AT, direction: DESC }
+    first: Int! = 20
+    after: String
+  ): SnippetConnection!
+
+  tags(search: String, first: Int! = 20, after: String): TagConnection!
 }
 
 type Mutation {

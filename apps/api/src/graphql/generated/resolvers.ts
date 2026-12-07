@@ -79,10 +79,20 @@ export type Node = {
   updatedAt: Scalars['DateTime']['output'];
 };
 
+export type PageInfo = {
+  __typename?: 'PageInfo';
+  endCursor?: Maybe<Scalars['String']['output']>;
+  hasNextPage: Scalars['Boolean']['output'];
+  hasPreviousPage: Scalars['Boolean']['output'];
+  startCursor?: Maybe<Scalars['String']['output']>;
+};
+
 export type Query = {
   __typename?: 'Query';
   node?: Maybe<Node>;
   snippet?: Maybe<Snippet>;
+  snippets: SnippetConnection;
+  tags: TagConnection;
   viewer?: Maybe<Viewer>;
 };
 
@@ -94,6 +104,21 @@ export type QueryNodeArgs = {
 
 export type QuerySnippetArgs = {
   id: Scalars['ID']['input'];
+};
+
+
+export type QuerySnippetsArgs = {
+  after?: InputMaybe<Scalars['String']['input']>;
+  filter?: InputMaybe<SnippetFilterInput>;
+  first?: Scalars['Int']['input'];
+  sort?: SnippetSortInput;
+};
+
+
+export type QueryTagsArgs = {
+  after?: InputMaybe<Scalars['String']['input']>;
+  first?: Scalars['Int']['input'];
+  search?: InputMaybe<Scalars['String']['input']>;
 };
 
 export type RenameTagResult = Tag | ValidationError;
@@ -116,6 +141,26 @@ export type Snippet = Node & {
   visibility: SnippetVisibility;
 };
 
+export type SnippetConnection = {
+  __typename?: 'SnippetConnection';
+  edges: Array<SnippetEdge>;
+  pageInfo: PageInfo;
+  totalCount: Scalars['Int']['output'];
+};
+
+export type SnippetEdge = {
+  __typename?: 'SnippetEdge';
+  cursor: Scalars['String']['output'];
+  node: Snippet;
+};
+
+export type SnippetFilterInput = {
+  language?: InputMaybe<SnippetLanguage>;
+  search?: InputMaybe<Scalars['String']['input']>;
+  tagName?: InputMaybe<Scalars['String']['input']>;
+  visibility?: InputMaybe<SnippetVisibility>;
+};
+
 export type SnippetLanguage =
   | 'BASH'
   | 'C'
@@ -136,9 +181,23 @@ export type SnippetLanguage =
   | 'TYPESCRIPT'
   | 'YAML';
 
+export type SnippetSortInput = {
+  direction?: SortDirection;
+  field?: SortField;
+};
+
 export type SnippetVisibility =
   | 'PRIVATE'
   | 'PUBLIC';
+
+export type SortDirection =
+  | 'ASC'
+  | 'DESC';
+
+export type SortField =
+  | 'CREATED_AT'
+  | 'TITLE'
+  | 'UPDATED_AT';
 
 export type Tag = Node & {
   __typename?: 'Tag';
@@ -147,6 +206,19 @@ export type Tag = Node & {
   name: Scalars['String']['output'];
   snippetCount: Scalars['Int']['output'];
   updatedAt: Scalars['DateTime']['output'];
+};
+
+export type TagConnection = {
+  __typename?: 'TagConnection';
+  edges: Array<TagEdge>;
+  pageInfo: PageInfo;
+  totalCount: Scalars['Int']['output'];
+};
+
+export type TagEdge = {
+  __typename?: 'TagEdge';
+  cursor: Scalars['String']['output'];
+  node: Tag;
 };
 
 export type UpdateSnippetInput = {
@@ -289,14 +361,23 @@ export type ResolversTypes = {
   Int: ResolverTypeWrapper<Scalars['Int']['output']>;
   Mutation: ResolverTypeWrapper<Record<PropertyKey, never>>;
   Node: ResolverTypeWrapper<ResolversInterfaceTypes<ResolversTypes>['Node']>;
+  PageInfo: ResolverTypeWrapper<PageInfo>;
   Query: ResolverTypeWrapper<Record<PropertyKey, never>>;
   RenameTagResult: ResolverTypeWrapper<ResolversUnionTypes<ResolversTypes>['RenameTagResult']>;
   SetSnippetTagsResult: ResolverTypeWrapper<ResolversUnionTypes<ResolversTypes>['SetSnippetTagsResult']>;
   Snippet: ResolverTypeWrapper<Omit<Snippet, 'tags'> & { tags: Array<ResolversTypes['Tag']> }>;
+  SnippetConnection: ResolverTypeWrapper<Omit<SnippetConnection, 'edges'> & { edges: Array<ResolversTypes['SnippetEdge']> }>;
+  SnippetEdge: ResolverTypeWrapper<Omit<SnippetEdge, 'node'> & { node: ResolversTypes['Snippet'] }>;
+  SnippetFilterInput: SnippetFilterInput;
   SnippetLanguage: SnippetLanguage;
+  SnippetSortInput: SnippetSortInput;
   SnippetVisibility: SnippetVisibility;
+  SortDirection: SortDirection;
+  SortField: SortField;
   String: ResolverTypeWrapper<Scalars['String']['output']>;
   Tag: ResolverTypeWrapper<TagView>;
+  TagConnection: ResolverTypeWrapper<Omit<TagConnection, 'edges'> & { edges: Array<ResolversTypes['TagEdge']> }>;
+  TagEdge: ResolverTypeWrapper<Omit<TagEdge, 'node'> & { node: ResolversTypes['Tag'] }>;
   UpdateSnippetInput: UpdateSnippetInput;
   UpdateSnippetResult: ResolverTypeWrapper<ResolversUnionTypes<ResolversTypes>['UpdateSnippetResult']>;
   ValidationError: ResolverTypeWrapper<ValidationError>;
@@ -314,12 +395,19 @@ export type ResolversParentTypes = {
   Int: Scalars['Int']['output'];
   Mutation: Record<PropertyKey, never>;
   Node: ResolversInterfaceTypes<ResolversParentTypes>['Node'];
+  PageInfo: PageInfo;
   Query: Record<PropertyKey, never>;
   RenameTagResult: ResolversUnionTypes<ResolversParentTypes>['RenameTagResult'];
   SetSnippetTagsResult: ResolversUnionTypes<ResolversParentTypes>['SetSnippetTagsResult'];
   Snippet: Omit<Snippet, 'tags'> & { tags: Array<ResolversParentTypes['Tag']> };
+  SnippetConnection: Omit<SnippetConnection, 'edges'> & { edges: Array<ResolversParentTypes['SnippetEdge']> };
+  SnippetEdge: Omit<SnippetEdge, 'node'> & { node: ResolversParentTypes['Snippet'] };
+  SnippetFilterInput: SnippetFilterInput;
+  SnippetSortInput: SnippetSortInput;
   String: Scalars['String']['output'];
   Tag: TagView;
+  TagConnection: Omit<TagConnection, 'edges'> & { edges: Array<ResolversParentTypes['TagEdge']> };
+  TagEdge: Omit<TagEdge, 'node'> & { node: ResolversParentTypes['Tag'] };
   UpdateSnippetInput: UpdateSnippetInput;
   UpdateSnippetResult: ResolversUnionTypes<ResolversParentTypes>['UpdateSnippetResult'];
   ValidationError: ValidationError;
@@ -347,9 +435,18 @@ export type NodeResolvers<ContextType = any, ParentType extends ResolversParentT
   __resolveType: TypeResolveFn<'Snippet' | 'Tag', ParentType, ContextType>;
 };
 
+export type PageInfoResolvers<ContextType = any, ParentType extends ResolversParentTypes['PageInfo'] = ResolversParentTypes['PageInfo']> = {
+  endCursor?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  hasNextPage?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  hasPreviousPage?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  startCursor?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+};
+
 export type QueryResolvers<ContextType = any, ParentType extends ResolversParentTypes['Query'] = ResolversParentTypes['Query']> = {
   node?: Resolver<Maybe<ResolversTypes['Node']>, ParentType, ContextType, RequireFields<QueryNodeArgs, 'id'>>;
   snippet?: Resolver<Maybe<ResolversTypes['Snippet']>, ParentType, ContextType, RequireFields<QuerySnippetArgs, 'id'>>;
+  snippets?: Resolver<ResolversTypes['SnippetConnection'], ParentType, ContextType, RequireFields<QuerySnippetsArgs, 'first' | 'sort'>>;
+  tags?: Resolver<ResolversTypes['TagConnection'], ParentType, ContextType, RequireFields<QueryTagsArgs, 'first'>>;
   viewer?: Resolver<Maybe<ResolversTypes['Viewer']>, ParentType, ContextType>;
 };
 
@@ -377,6 +474,17 @@ export type SnippetResolvers<ContextType = any, ParentType extends ResolversPare
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 };
 
+export type SnippetConnectionResolvers<ContextType = any, ParentType extends ResolversParentTypes['SnippetConnection'] = ResolversParentTypes['SnippetConnection']> = {
+  edges?: Resolver<Array<ResolversTypes['SnippetEdge']>, ParentType, ContextType>;
+  pageInfo?: Resolver<ResolversTypes['PageInfo'], ParentType, ContextType>;
+  totalCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+};
+
+export type SnippetEdgeResolvers<ContextType = any, ParentType extends ResolversParentTypes['SnippetEdge'] = ResolversParentTypes['SnippetEdge']> = {
+  cursor?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  node?: Resolver<ResolversTypes['Snippet'], ParentType, ContextType>;
+};
+
 export type TagResolvers<ContextType = any, ParentType extends ResolversParentTypes['Tag'] = ResolversParentTypes['Tag']> = {
   createdAt?: Resolver<ResolversTypes['DateTime'], ParentType, ContextType>;
   id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
@@ -384,6 +492,17 @@ export type TagResolvers<ContextType = any, ParentType extends ResolversParentTy
   snippetCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   updatedAt?: Resolver<ResolversTypes['DateTime'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+};
+
+export type TagConnectionResolvers<ContextType = any, ParentType extends ResolversParentTypes['TagConnection'] = ResolversParentTypes['TagConnection']> = {
+  edges?: Resolver<Array<ResolversTypes['TagEdge']>, ParentType, ContextType>;
+  pageInfo?: Resolver<ResolversTypes['PageInfo'], ParentType, ContextType>;
+  totalCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+};
+
+export type TagEdgeResolvers<ContextType = any, ParentType extends ResolversParentTypes['TagEdge'] = ResolversParentTypes['TagEdge']> = {
+  cursor?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  node?: Resolver<ResolversTypes['Tag'], ParentType, ContextType>;
 };
 
 export type UpdateSnippetResultResolvers<ContextType = any, ParentType extends ResolversParentTypes['UpdateSnippetResult'] = ResolversParentTypes['UpdateSnippetResult']> = {
@@ -410,11 +529,16 @@ export type Resolvers<ContextType = any> = {
   DateTime?: GraphQLScalarType;
   Mutation?: MutationResolvers<ContextType>;
   Node?: NodeResolvers<ContextType>;
+  PageInfo?: PageInfoResolvers<ContextType>;
   Query?: QueryResolvers<ContextType>;
   RenameTagResult?: RenameTagResultResolvers<ContextType>;
   SetSnippetTagsResult?: SetSnippetTagsResultResolvers<ContextType>;
   Snippet?: SnippetResolvers<ContextType>;
+  SnippetConnection?: SnippetConnectionResolvers<ContextType>;
+  SnippetEdge?: SnippetEdgeResolvers<ContextType>;
   Tag?: TagResolvers<ContextType>;
+  TagConnection?: TagConnectionResolvers<ContextType>;
+  TagEdge?: TagEdgeResolvers<ContextType>;
   UpdateSnippetResult?: UpdateSnippetResultResolvers<ContextType>;
   ValidationError?: ValidationErrorResolvers<ContextType>;
   Viewer?: ViewerResolvers<ContextType>;
