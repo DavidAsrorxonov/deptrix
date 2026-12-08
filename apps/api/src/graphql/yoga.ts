@@ -15,6 +15,7 @@ import {
 } from "./snippets.js";
 import { makeTagCounts } from "./tags.js";
 import { dateTime } from "./values.js";
+import { searchSnippets, searchTags } from "./library-search.js";
 
 type GraphQLContext = {
   tagCounts: ReturnType<typeof makeTagCounts>;
@@ -46,6 +47,8 @@ const resolvers = {
     viewer: (_parent, _args, ctx) => ctx.viewer,
     snippet: (_parent, { id }, ctx) => readSnippet(ownerId(ctx), id),
     node: (_parent, { id }, ctx) => readNode(ownerId(ctx), id),
+    snippets: (_parent, args, ctx) => searchSnippets(ownerId(ctx), args),
+    tags: (_parent, args, ctx) => searchTags(ownerId(ctx), args),
   },
   Node: {
     __resolveType: (result) => result.__typename ?? null,

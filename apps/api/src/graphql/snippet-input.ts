@@ -10,7 +10,7 @@ export function problem(
   return { __typename: "ValidationError" as const, code, field, message };
 }
 
-const text = z
+export const text = z
   .string()
   .refine(
     (s) => !s.includes("\0") && !/[\uD800-\uDFFF]/u.test(s),

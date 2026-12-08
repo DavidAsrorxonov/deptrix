@@ -4,6 +4,7 @@ import { once } from "node:events";
 import { randomBytes, randomUUID } from "node:crypto";
 import assert from "node:assert";
 import { runSnippetContract } from "./snippet-contract.mjs";
+import { testLibrarySearch } from "./library-search.mjs";
 
 test("private viewer and session isolation", async (t) => {
   const dbUrl = new URL(process.env.TEST_DATABASE_URL);
@@ -17,6 +18,7 @@ test("private viewer and session isolation", async (t) => {
     WEB_ORIGIN: origin,
     BETTER_AUTH_URL: origin,
     BETTER_AUTH_SECRET: randomBytes(32).toString("hex"),
+    CURSOR_SECRET: randomBytes(32).toString("hex"),
     PROXY_SHARED_SECRET: secret,
     EMAIL_FROM: "test@example.com",
     RESEND_API_KEY: "unused",
@@ -496,6 +498,7 @@ test("private viewer and session isolation", async (t) => {
     operations: { create, read, edit, remove },
   });
 
+  await testLibrarySearch(t, { pool, createUser, signIn, send, create });
   const viewer = (cookie) => request("/viewer", { cookie });
   const sessions = async (cookie) => {
     const res = await request("/list-sessions", { cookie });

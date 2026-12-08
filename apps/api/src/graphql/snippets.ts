@@ -34,7 +34,7 @@ const editableFields = [
   "code",
 ] as const;
 
-function present(row: SnippetRow, labels: TagRow[]) {
+export function present(row: SnippetRow, labels: TagRow[]) {
   return {
     __typename: "Snippet" as const,
     ...row,
@@ -67,7 +67,7 @@ async function withOwnerWrite<T>(
   );
 }
 
-async function loadLabels(tx: Transaction, ownerId: string, id: string) {
+export async function loadLabels(tx: Transaction, ownerId: string, id: string) {
   const links = await tx
     .select({ tag: tags })
     .from(snippetTags)

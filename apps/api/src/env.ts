@@ -25,6 +25,7 @@ const envSchema = z
     GITHUB_CLIENT_SECRET: z.string().min(1),
     GOOGLE_CLIENT_ID: z.string().min(1),
     GOOGLE_CLIENT_SECRET: z.string().min(1),
+    CURSOR_SECRET: z.string().regex(/^[a-f0-9]{64}$/),
   })
   .refine((settings) => settings.BETTER_AUTH_URL === settings.WEB_ORIGIN, {
     path: ["BETTER_AUTH_URL"],
