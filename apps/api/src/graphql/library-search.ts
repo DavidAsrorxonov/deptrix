@@ -9,7 +9,8 @@ import {
   badInput,
   connection,
   cursorFor,
-  firstPageSize,
+  pageSize,
+  seek,
 } from "./library-page.js";
 import { tagName, text } from "./snippet-input.js";
 import { loadLabels, present as presentSnippet } from "./snippets.js";
@@ -41,7 +42,7 @@ function exactTag(raw?: string | null) {
 }
 
 export function searchSnippets(ownerId: string, args: QuerySnippetsArgs) {
-  const first = firstPageSize(args.first, args.after);
+  const first = pageSize(args.first);
   const search = searchTerm(args.filter?.search);
   const tag = exactTag(args.filter?.tagName);
   const language = args.filter?.language ?? null;
@@ -62,6 +63,11 @@ export function searchSnippets(ownerId: string, args: QuerySnippetsArgs) {
     field,
     direction,
   );
+
+  const position = cursor.decode(args.after);
+  const bounds = position
+    ? seek(sortKeys[field], snippets.id, position, direction)
+    : null;
 
   return db.transaction(async (tx) => {
     const pattern = literalPattern(search);
@@ -96,7 +102,7 @@ export function searchSnippets(ownerId: string, args: QuerySnippetsArgs) {
     const rows = await tx
       .select({ row: snippets, titleKey })
       .from(snippets)
-      .where(where)
+      .where(and(where, bounds?.later))
       .orderBy(order(sortKeys[field]), order(snippets.id))
       .limit(first + 1);
     const totalCount = await tx.$count(snippets, where);
@@ -109,16 +115,23 @@ export function searchSnippets(ownerId: string, args: QuerySnippetsArgs) {
       };
       const labels = await loadLabels(tx, ownerId, row.id);
       edges.push({
-        cursor: cursor(values[field], row.id),
+        cursor: cursor.encode(values[field], row.id),
         node: presentSnippet(row, labels),
       });
     }
-    return connection(edges, totalCount, rows.length > first);
+    const prior = bounds
+      ? await tx
+          .select({ id: snippets.id })
+          .from(snippets)
+          .where(and(where, bounds.earlierOrEqual))
+          .limit(1)
+      : [];
+    return connection(edges, totalCount, rows.length > first, prior.length > 0);
   }, snapshot);
 }
 
 export function searchTags(ownerId: string, args: QueryTagsArgs) {
-  const first = firstPageSize(args.first, args.after);
+  const first = pageSize(args.first);
   const search = searchTerm(args.search)
     .normalize("NFC")
     .toLowerCase()
@@ -129,18 +142,29 @@ export function searchTags(ownerId: string, args: QueryTagsArgs) {
   );
   const cursor = cursorFor("tags", ownerId, [search], "NAME", "ASC");
 
+  const nameKey = sql`${tags.name} collate "C"`;
+  const position = cursor.decode(args.after);
+  const bounds = position ? seek(nameKey, tags.id, position, "ASC") : null;
+
   return db.transaction(async (tx) => {
     const rows = await tx
       .select()
       .from(tags)
-      .where(where)
-      .orderBy(asc(sql`${tags.name} collate "C"`), asc(tags.id))
+      .where(and(where, bounds?.later))
+      .orderBy(asc(nameKey), asc(tags.id))
       .limit(first + 1);
     const totalCount = await tx.$count(tags, where);
     const edges = rows.slice(0, first).map((tag) => ({
-      cursor: cursor(tag.name, tag.id),
+      cursor: cursor.encode(tag.name, tag.id),
       node: presentTag(tag),
     }));
-    return connection(edges, totalCount, rows.length > first);
+    const prior = bounds
+      ? await tx
+          .select({ id: tags.id })
+          .from(tags)
+          .where(and(where, bounds.earlierOrEqual))
+          .limit(1)
+      : [];
+    return connection(edges, totalCount, rows.length > first, prior.length > 0);
   }, snapshot);
 }
