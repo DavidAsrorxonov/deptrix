@@ -1,0 +1,65 @@
+fragment LibraryRow on Snippet {
+  id
+  title
+  language
+  visibility
+  updatedAt
+  tags {
+    id
+    name
+  }
+}
+
+fragment LibraryPageInfo on PageInfo {
+  startCursor
+  endCursor
+  hasPreviousPage
+  hasNextPage
+}
+
+query LibrarySnippets(
+  $filter: SnippetFilterInput
+  $sort: SnippetSortInput
+  $first: Int!
+  $after: String
+) {
+  snippets(filter: $filter, sort: $sort, first: $first, after: $after) {
+    edges {
+      cursor
+      node {
+        ...LibraryRow
+      }
+    }
+    pageInfo {
+      ...LibraryPageInfo
+    }
+    totalCount
+  }
+}
+
+query LibraryTags($search: String, $first: Int!, $after: String) {
+  tags(search: $search, first: $first, after: $after) {
+    edges {
+      cursor
+      node {
+        id
+        name
+        snippetCount
+      }
+    }
+    pageInfo {
+      ...LibraryPageInfo
+    }
+    totalCount
+  }
+}
+
+query LibrarySnippet($id: ID!) {
+  snippet(id: $id) {
+    ...LibraryRow
+    description
+    filename
+    code
+    createdAt
+  }
+}

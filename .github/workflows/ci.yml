@@ -31,7 +31,7 @@ jobs:
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
-      - name: Check generated GraphQL resolver types
+      - name: Check generated GraphQL types and documents
         run: pnpm exec graphql-codegen --config codegen.ts --check
 
       - run: pnpm lint
@@ -40,6 +40,9 @@ jobs:
 
       - name: Check auth forwarding
         run: node --experimental-strip-types --test apps/web/test/auth-proxy.test.mjs
+
+      - name: Check Apollo library pagination and session isolation
+        run: node --experimental-strip-types --test apps/web/test/library-client.test.mjs
 
       - name: Check sessions and the Phase 2 GraphQL contract
         env:
