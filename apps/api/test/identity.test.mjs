@@ -6,6 +6,7 @@ import assert from "node:assert";
 import { runSnippetContract } from "./snippet-contract.mjs";
 import { testLibrarySearch } from "./library-search.mjs";
 import { testLibraryPagination } from "./library-pagination.mjs";
+import { testLibraryBatching } from "./library-batching.mjs";
 
 test("private viewer and session isolation", async (t) => {
   const dbUrl = new URL(process.env.TEST_DATABASE_URL);
@@ -501,6 +502,7 @@ test("private viewer and session isolation", async (t) => {
 
   await testLibrarySearch(t, { pool, createUser, signIn, send, create });
   await testLibraryPagination(t, { pool, createUser, signIn, send });
+  await testLibraryBatching(t, { pool, createUser, signIn, send });
 
   const viewer = (cookie) => request("/viewer", { cookie });
   const sessions = async (cookie) => {

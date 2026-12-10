@@ -1,5 +1,7 @@
 import type { GraphQLResolveInfo, GraphQLScalarType, GraphQLScalarTypeConfig } from 'graphql';
 import type { TagView } from '../tags.js';
+import type { SnippetView } from '../library-reads.js';
+import type { SnippetPage, TagPage } from '../library-page.js';
 export type Maybe<T> = T | null;
 export type InputMaybe<T> = Maybe<T>;
 export type Exact<T extends { [key: string]: unknown }> = { [K in keyof T]: T[K] };
@@ -326,7 +328,7 @@ export type DirectiveResolverFn<TResult = Record<PropertyKey, never>, TParent = 
 /** Mapping of union types */
 export type ResolversUnionTypes<_RefType extends Record<string, unknown>> = {
   CreateSnippetResult:
-    | ( Omit<Snippet, 'tags'> & { tags: Array<_RefType['Tag']> } )
+    | ( SnippetView )
     | ( ValidationError )
   ;
   RenameTagResult:
@@ -334,11 +336,11 @@ export type ResolversUnionTypes<_RefType extends Record<string, unknown>> = {
     | ( ValidationError )
   ;
   SetSnippetTagsResult:
-    | ( Omit<Snippet, 'tags'> & { tags: Array<_RefType['Tag']> } )
+    | ( SnippetView )
     | ( ValidationError )
   ;
   UpdateSnippetResult:
-    | ( Omit<Snippet, 'tags'> & { tags: Array<_RefType['Tag']> } )
+    | ( SnippetView )
     | ( ValidationError )
   ;
 };
@@ -346,7 +348,7 @@ export type ResolversUnionTypes<_RefType extends Record<string, unknown>> = {
 /** Mapping of interface types */
 export type ResolversInterfaceTypes<_RefType extends Record<string, unknown>> = {
   Node:
-    | ( Omit<Snippet, 'tags'> & { tags: Array<_RefType['Tag']> } )
+    | ( SnippetView )
     | ( TagView )
   ;
 };
@@ -365,8 +367,8 @@ export type ResolversTypes = {
   Query: ResolverTypeWrapper<Record<PropertyKey, never>>;
   RenameTagResult: ResolverTypeWrapper<ResolversUnionTypes<ResolversTypes>['RenameTagResult']>;
   SetSnippetTagsResult: ResolverTypeWrapper<ResolversUnionTypes<ResolversTypes>['SetSnippetTagsResult']>;
-  Snippet: ResolverTypeWrapper<Omit<Snippet, 'tags'> & { tags: Array<ResolversTypes['Tag']> }>;
-  SnippetConnection: ResolverTypeWrapper<Omit<SnippetConnection, 'edges'> & { edges: Array<ResolversTypes['SnippetEdge']> }>;
+  Snippet: ResolverTypeWrapper<SnippetView>;
+  SnippetConnection: ResolverTypeWrapper<SnippetPage>;
   SnippetEdge: ResolverTypeWrapper<Omit<SnippetEdge, 'node'> & { node: ResolversTypes['Snippet'] }>;
   SnippetFilterInput: SnippetFilterInput;
   SnippetLanguage: SnippetLanguage;
@@ -376,7 +378,7 @@ export type ResolversTypes = {
   SortField: SortField;
   String: ResolverTypeWrapper<Scalars['String']['output']>;
   Tag: ResolverTypeWrapper<TagView>;
-  TagConnection: ResolverTypeWrapper<Omit<TagConnection, 'edges'> & { edges: Array<ResolversTypes['TagEdge']> }>;
+  TagConnection: ResolverTypeWrapper<TagPage>;
   TagEdge: ResolverTypeWrapper<Omit<TagEdge, 'node'> & { node: ResolversTypes['Tag'] }>;
   UpdateSnippetInput: UpdateSnippetInput;
   UpdateSnippetResult: ResolverTypeWrapper<ResolversUnionTypes<ResolversTypes>['UpdateSnippetResult']>;
@@ -399,14 +401,14 @@ export type ResolversParentTypes = {
   Query: Record<PropertyKey, never>;
   RenameTagResult: ResolversUnionTypes<ResolversParentTypes>['RenameTagResult'];
   SetSnippetTagsResult: ResolversUnionTypes<ResolversParentTypes>['SetSnippetTagsResult'];
-  Snippet: Omit<Snippet, 'tags'> & { tags: Array<ResolversParentTypes['Tag']> };
-  SnippetConnection: Omit<SnippetConnection, 'edges'> & { edges: Array<ResolversParentTypes['SnippetEdge']> };
+  Snippet: SnippetView;
+  SnippetConnection: SnippetPage;
   SnippetEdge: Omit<SnippetEdge, 'node'> & { node: ResolversParentTypes['Snippet'] };
   SnippetFilterInput: SnippetFilterInput;
   SnippetSortInput: SnippetSortInput;
   String: Scalars['String']['output'];
   Tag: TagView;
-  TagConnection: Omit<TagConnection, 'edges'> & { edges: Array<ResolversParentTypes['TagEdge']> };
+  TagConnection: TagPage;
   TagEdge: Omit<TagEdge, 'node'> & { node: ResolversParentTypes['Tag'] };
   UpdateSnippetInput: UpdateSnippetInput;
   UpdateSnippetResult: ResolversUnionTypes<ResolversParentTypes>['UpdateSnippetResult'];

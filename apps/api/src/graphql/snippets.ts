@@ -21,7 +21,12 @@ import {
   type TagRow,
   type Transaction,
 } from "./tags.js";
-import { decodeId, decodeNodeId, encodeId } from "./values.js";
+import { decodeId, decodeNodeId } from "./values.js";
+import {
+  LibraryReads,
+  snippetColumns,
+  snippetSummary,
+} from "./library-reads.js";
 
 const { snippets, tags, snippetTags, snippetDependencies } = appSchema;
 type SnippetRow = typeof snippets.$inferSelect;
@@ -36,9 +41,8 @@ const editableFields = [
 
 export function present(row: SnippetRow, labels: TagRow[]) {
   return {
-    __typename: "Snippet" as const,
-    ...row,
-    id: encodeId("Snippet", row.id),
+    ...snippetSummary(row),
+    code: row.code,
     tags: labels.map(presentTag),
   };
 }
@@ -89,32 +93,25 @@ const nextUpdatedAt = sql`greatest(
   ${snippets.updatedAt} + interval '1 millisecond'
 )`;
 
-async function readSnippetById(ownerId: string, id: string) {
-  return db.transaction(
-    async (tx) => {
-      const [row] = await tx
-        .select()
-        .from(snippets)
-        .where(and(eq(snippets.ownerId, ownerId), eq(snippets.id, id)));
-
-      if (!row) return null;
-      return present(row, await loadLabels(tx, ownerId, id));
-    },
-    { isolationLevel: "repeatable read", accessMode: "read only" },
-  );
+async function readSnippetById({ tx, ownerId }: LibraryReads, id: string) {
+  const [row] = await tx
+    .select(snippetColumns)
+    .from(snippets)
+    .where(and(eq(snippets.ownerId, ownerId), eq(snippets.id, id)));
+  return row ? snippetSummary(row) : null;
 }
 
-export async function readSnippet(ownerId: string, opaqueId: string) {
-  return readSnippetById(ownerId, decodeId("Snippet", opaqueId));
+export async function readSnippet(reads: LibraryReads, opaqueId: string) {
+  return readSnippetById(reads, decodeId("Snippet", opaqueId));
 }
 
-export function readNode(ownerId: string, opaqueId: string) {
+export function readNode(reads: LibraryReads, opaqueId: string) {
   const { kind, uuid } = decodeNodeId(opaqueId);
   switch (kind) {
     case "Snippet":
-      return readSnippetById(ownerId, uuid);
+      return readSnippetById(reads, uuid);
     case "Tag":
-      return readTagById(ownerId, uuid);
+      return readTagById(reads.tx, reads.ownerId, uuid);
   }
 }
 

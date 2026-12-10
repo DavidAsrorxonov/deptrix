@@ -22,8 +22,12 @@ export function presentTag(tag: TagRow) {
 
 export type TagView = ReturnType<typeof presentTag>;
 
-export async function readTagById(ownerId: string, id: string) {
-  const [tag] = await db
+export async function readTagById(
+  tx: Transaction,
+  ownerId: string,
+  id: string,
+) {
+  const [tag] = await tx
     .select()
     .from(tags)
     .where(and(eq(tags.ownerId, ownerId), eq(tags.id, id)));
@@ -78,10 +82,13 @@ export async function addLinks(
   }
 }
 
-export function makeTagCounts(getOwnerId: () => string) {
+export function makeTagCounts(
+  getOwnerId: () => string,
+  reader: Pick<Transaction, "select"> = db,
+) {
   return new DataLoader<string, number>(
     async (ids) => {
-      const rows = await db
+      const rows = await reader
         .select({ id: snippetTags.tagId, total: count() })
         .from(snippetTags)
         .where(
@@ -94,6 +101,6 @@ export function makeTagCounts(getOwnerId: () => string) {
       const totals = new Map(rows.map((row) => [row.id, row.total]));
       return ids.map((id) => totals.get(id) ?? 0);
     },
-    { cache: false },
+    { cache: false, maxBatchSize: 100 },
   );
 }

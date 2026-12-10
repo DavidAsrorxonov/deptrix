@@ -5,6 +5,8 @@ import { SortDirection, SortField } from "./generated/resolvers.js";
 import z from "zod";
 import { text } from "./snippet-input.js";
 import { gt, gte, lt, lte, sql, SQLWrapper } from "drizzle-orm";
+import { SnippetView } from "./library-reads.js";
+import { TagView } from "./tags.js";
 
 export function badInput(message: string): never {
   throw new GraphQLError(message, { extensions: { code: "BAD_USER_INPUT" } });
@@ -110,13 +112,14 @@ export function seek(
 
 export function connection<T>(
   edges: { cursor: string; node: T }[],
-  totalCount: number,
+  countMatches: () => PromiseLike<number>,
   hasNextPage: boolean,
   hasPreviousPage: boolean,
 ) {
+  let pending: Promise<number> | undefined;
   return {
     edges,
-    totalCount,
+    totalCount: () => (pending ??= Promise.resolve(countMatches())),
     pageInfo: {
       startCursor: edges[0]?.cursor ?? null,
       endCursor: edges.at(-1)?.cursor ?? null,
@@ -125,3 +128,6 @@ export function connection<T>(
     },
   };
 }
+
+export type SnippetPage = ReturnType<typeof connection<SnippetView>>;
+export type TagPage = ReturnType<typeof connection<TagView>>;

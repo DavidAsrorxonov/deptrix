@@ -8,7 +8,12 @@ const config: CodegenConfig = {
       config: {
         useTypeImports: true,
         enumsAsTypes: true,
-        mappers: { Tag: "../tags.js#TagView" },
+        mappers: {
+          Tag: "../tags.js#TagView",
+          Snippet: "../library-reads.js#SnippetView",
+          SnippetConnection: "../library-page.js#SnippetPage",
+          TagConnection: "../library-page.js#TagPage",
+        },
         scalars: { DateTime: { input: "Date", output: "Date" } },
       },
     },
