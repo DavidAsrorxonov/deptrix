@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { encodeId } from "../dist/graphql/values";
 
 const fields = `edges { cursor node { id } }
   pageInfo { startCursor endCursor hasNextPage hasPreviousPage }
@@ -49,10 +50,18 @@ export async function testLibraryPagination(
       assert.equal(initial.pageInfo.hasPreviousPage, false);
       assert.equal(initial.pageInfo.hasNextPage, true);
 
+      const { rows: ordered } = await pool.query(
+        "SELECT id FROM snippets WHERE owner_id = $1 ORDER BY id ASC",
+        [owner.id],
+      );
+      const ascIds = ordered.map(({ id }) => encodeId("Snippet", id));
+
       for (const field of ["TITLE", "CREATED_AT", "UPDATED_AT"]) {
         for (const direction of ["ASC", "DESC"]) {
           const sort = { field, direction };
           const all = await read(snippets, { first: 50, sort });
+          const expected = direction === "ASC" ? ascIds : [...ascIds].reverse();
+          assert.deepEqual(ids(all), expected);
           const first = await read(snippets, { first: 10, sort });
           const next = await read(snippets, {
             first: 12,

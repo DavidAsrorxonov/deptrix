@@ -170,3 +170,53 @@ test("a delayed old session cannot populate the new session's cache", async () =
     await current.dispose();
   }
 });
+
+test("a late continuation stays with its original search", async () => {
+  const started = Promise.withResolvers();
+  const held = Promise.withResolvers();
+  const session = createLibrarySession(async (_url, init) => {
+    const { variables } = JSON.parse(init.body);
+    if (variables.filter.search === "new") return response("snippets", ["new"]);
+    if (variables.after == null)
+      return response("snippets", ["a"], true, false, 2);
+    assert.equal(variables.after, "cursor-a");
+    started.resolve();
+    return held.promise;
+  });
+  const options = (search) => ({
+    query: LibrarySnippetsDocument,
+    variables: { filter: { search }, first: 1, after: null },
+  });
+  const oldSearch = options("old");
+  const newSearch = options("new");
+  const watch = session.client.watchQuery({
+    ...oldSearch,
+    fetchPolicy: "network-only",
+  });
+  const subscription = watch.subscribe({});
+  try {
+    await firstValueFrom(
+      watch.pipe(filter((value) => value.dataState === "complete")),
+    );
+    const more = watch.fetchMore({ variables: { after: "cursor-a" } });
+    await Promise.race([
+      started.promise,
+      more.then(() =>
+        assert.fail("Expected a pending continuation for the old search"),
+      ),
+    ]);
+    await session.client.query(newSearch);
+    held.resolve(response("snippets", ["b"], false, true, 2));
+    await more;
+
+    const readIds = (request) =>
+      session.client
+        .readQuery(request)
+        .snippets.edges.map(({ node }) => node.id);
+    assert.deepEqual(readIds(newSearch), ["new"]);
+    assert.deepEqual(readIds(oldSearch), ["a", "b"]);
+  } finally {
+    subscription.unsubscribe();
+    await session.dispose();
+  }
+});
