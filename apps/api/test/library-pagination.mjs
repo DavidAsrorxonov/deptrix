@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { encodeId } from "../dist/graphql/values";
+import { encodeId } from "../dist/graphql/values.js";
 
 const fields = `edges { cursor node { id } }
   pageInfo { startCursor endCursor hasNextPage hasPreviousPage }
