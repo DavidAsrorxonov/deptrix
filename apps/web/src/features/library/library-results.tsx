@@ -1,102 +1,125 @@
 "use client";
 
-import { CombinedGraphQLErrors } from "@apollo/client";
 import { useQuery } from "@apollo/client/react";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   LibrarySnippetsDocument,
   type SnippetFilterInput,
   type SnippetSortInput,
 } from "@/gql/graphql";
 import { snippetListKey } from "./library-client";
+import { Retry, useNextPage, useSessionRedirect } from "./library-feedback";
+import { SnippetDetail } from "./snippet-detail";
 
-type Options = { filter?: SnippetFilterInput; sort?: SnippetSortInput };
+type Options = {
+  filter: SnippetFilterInput;
+  sort: SnippetSortInput;
+  clearFilters: () => void;
+};
 
-function authDestination(error: unknown) {
-  if (!CombinedGraphQLErrors.is(error)) return null;
-  for (const item of error.errors) {
-    if (item.extensions?.code === "UNAUTHENTICATED") return "/sign-in";
-    if (item.extensions?.code === "FORBIDDEN") return "/verify-email";
-  }
-
-  return null;
-}
-
-export function LibraryResults({ filter, sort }: Options) {
+export function LibraryResults(props: Options) {
   return (
-    <ResultList
-      key={snippetListKey(filter, sort)}
-      filter={filter}
-      sort={sort}
-    />
+    <ResultList key={snippetListKey(props.filter, props.sort)} {...props} />
   );
 }
 
-function ResultList({ filter, sort }: Options) {
+function ResultList({ filter, sort, clearFilters }: Options) {
+  const [open, setOpen] = useState<string | null>(null);
   const { data, loading, error, fetchMore, refetch } = useQuery(
     LibrarySnippetsDocument,
     {
-      variables: { filter, sort, first: 20, after: null },
+      variables: { filter, sort, first: 2, after: null },
       fetchPolicy: "network-only",
       refetchWritePolicy: "overwrite",
     },
   );
-  const inFlight = useRef(false);
-  const [moreError, setMoreError] = useState<unknown>(null);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const destination = authDestination(error) ?? authDestination(moreError);
-  useEffect(() => {
-    if (destination) window.location.replace(destination);
-  }, [destination]);
-
-  const page = data?.snippets;
-  async function loadMore() {
-    if (
-      inFlight.current ||
-      !page?.pageInfo.hasNextPage ||
-      !page.pageInfo.endCursor
-    )
-      return;
-    inFlight.current = true;
-    setLoadingMore(true);
-    setMoreError(null);
-    try {
-      await fetchMore({ variables: { after: page.pageInfo.endCursor } });
-    } catch (reason) {
-      setMoreError(reason);
-    } finally {
-      inFlight.current = false;
-      setLoadingMore(false);
-    }
-  }
-
-  if (destination) return <p role="status">Checking your session…</p>;
+  const next = useNextPage();
+  const redirecting = useSessionRedirect(error, next.error);
+  if (redirecting) return <p role="status">Checking your session…</p>;
   if (error)
+    return <Retry message="Could not load snippets." retry={() => refetch()} />;
+  const page = data?.snippets;
+  if (loading && !page)
     return (
-      <p role="alert">
-        Could not load snippets.{" "}
-        <button onClick={() => void refetch().catch(() => {})}>Retry</button>
-      </p>
+      <div role="status" className="grid gap-3">
+        <span className="sr-only">Loading snippets…</span>
+        {[1, 2, 3].map((n) => (
+          <Skeleton key={n} aria-hidden="true" className="h-10 w-full" />
+        ))}
+      </div>
     );
-  if (loading && !page) return <p role="status">Loading snippets…</p>;
-  if (!page?.edges.length) return <p>No snippets found.</p>;
+  if (!page?.edges.length) {
+    const filtered = Boolean(
+      filter.search || filter.tagName || filter.language || filter.visibility,
+    );
+    return (
+      <div className="grid justify-items-start gap-3 border-t border-border py-5">
+        <p role="status">
+          {filtered
+            ? "No snippets match these filters."
+            : "Your library is empty."}
+        </p>
+        {filtered && (
+          <Button size="sm" onClick={clearFilters}>
+            Clear filters
+          </Button>
+        )}
+      </div>
+    );
+  }
+  const cursor = page.pageInfo.endCursor;
   return (
-    <section aria-label="Snippets">
-      <p>
+    <section aria-label="Snippets" className="min-w-0">
+      <p role="status" className="mb-2 text-xs text-muted-foreground">
         {page.edges.length} of {page.totalCount} snippets
       </p>
-      <ul>
-        {page.edges.map(({ node }) => (
-          <li key={node.id}>{node.title}</li>
-        ))}
+      <ul className="divide-y divide-border border-y border-border">
+        {page.edges.map(({ node }) => {
+          const expanded = open === node.id;
+          return (
+            <li key={node.id} className="min-w-0">
+              <button
+                type="button"
+                aria-expanded={expanded}
+                aria-controls={expanded ? "open-snippet-detail" : undefined}
+                onClick={() => setOpen(expanded ? null : node.id)}
+                className="group grid w-full gap-1 py-3 text-left"
+              >
+                <span className="wrap-break-word font-medium underline-offset-4 group-hover:underline">
+                  {node.title}
+                </span>
+                <span className="wrap-break-word text-xs text-muted-foreground">
+                  {[
+                    node.language,
+                    node.visibility,
+                    ...node.tags.map((t) => "#" + t.name),
+                  ].join(" · ")}
+                </span>
+              </button>
+              {expanded && (
+                <div id="open-snippet-detail">
+                  <SnippetDetail id={node.id} />
+                </div>
+              )}
+            </li>
+          );
+        })}
       </ul>
-      {page.pageInfo.hasNextPage && (
-        <button type="button" disabled={loadingMore} onClick={loadMore}>
-          {loadingMore ? "Loading…" : "Load more"}
-        </button>
+      {page.pageInfo.hasNextPage && cursor && (
+        <Button
+          className="mt-4"
+          disabled={next.busy}
+          onClick={() =>
+            void next.load(() => fetchMore({ variables: { after: cursor } }))
+          }
+        >
+          {next.busy ? "Loading…" : "Load more"}
+        </Button>
       )}
-      {moreError != null && (
-        <p role="alert">Could not load the next page. Try Load more again.</p>
+      {next.error != null && (
+        <p role="alert">Could not load more snippets. Try Load more again.</p>
       )}
     </section>
   );
