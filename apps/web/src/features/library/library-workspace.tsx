@@ -1,6 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import type {
   SnippetLanguage,
   SnippetSortInput,
@@ -30,6 +37,20 @@ const languages = {
   YAML: "YAML",
 } satisfies Record<SnippetLanguage, string>;
 
+const languageOptions = [
+  { value: "" as const, label: "All languages" },
+  ...(Object.keys(languages) as SnippetLanguage[]).map((value) => ({
+    value,
+    label: languages[value],
+  })),
+];
+
+const visibilityOptions = [
+  { value: "", label: "All visibility" },
+  { value: "PRIVATE", label: "Private" },
+  { value: "PUBLIC", label: "Public" },
+] as const;
+
 const order = [
   { label: "Recently updated", field: "UPDATED_AT", direction: "DESC" },
   { label: "Least recently updated", field: "UPDATED_AT", direction: "ASC" },
@@ -38,6 +59,50 @@ const order = [
   { label: "Title A–Z", field: "TITLE", direction: "ASC" },
   { label: "Title Z–A", field: "TITLE", direction: "DESC" },
 ] satisfies (SnippetSortInput & { label: string })[];
+
+const sortOptions = order.map(({ label }, value) => ({ label, value }));
+
+function WorkspaceSelect<T extends string | number>({
+  id,
+  label,
+  items,
+  value,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  items: ReadonlyArray<{ value: T; label: string }>;
+  value: T;
+  onChange: (value: T) => void;
+}) {
+  return (
+    <div className="grid gap-1">
+      <label htmlFor={id}>{label}</label>
+      <Select<T>
+        items={items}
+        value={value}
+        onValueChange={(next) => {
+          if (next != null) onChange(next);
+        }}
+      >
+        <SelectTrigger id={id}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent className="w-max min-w-(--anchor-width) bg-background text-foreground">
+          {items.map((item) => (
+            <SelectItem
+              key={item.value}
+              value={item.value}
+              className="data-highlighted:bg-muted"
+            >
+              {item.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
 
 export function LibraryWorkspace() {
   const input = useRef<HTMLInputElement>(null);
@@ -82,6 +147,7 @@ export function LibraryWorkspace() {
           id="snippet-search"
           type="search"
           className="min-h-11 w-full text-base"
+          placeholder="Search..."
           value={draft}
           onChange={(e) =>
             setDraft(Array.from(e.target.value).slice(0, 200).join(""))
@@ -90,48 +156,27 @@ export function LibraryWorkspace() {
         <LibraryTags selected={tag} select={setTag} />
       </div>
       <div className="flex flex-wrap gap-3 text-xs">
-        <label htmlFor="snippet-language" className="grid gap-1">
-          Language
-          <select
-            value={language}
-            onChange={(e) =>
-              setLanguage(e.target.value as SnippetLanguage | "")
-            }
-          >
-            <option value="">All languages</option>
-            {Object.entries(languages).map(([key, label]) => (
-              <option key={key} value={key}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="grid gap-1">
-          Visibility
-          <select
-            value={visibility}
-            onChange={(e) =>
-              setVisibility(e.target.value as SnippetVisibility | "")
-            }
-          >
-            <option value="">All visibility</option>
-            <option value="PRIVATE">Private</option>
-            <option value="PUBLIC">Public</option>
-          </select>
-        </label>
-        <label className="grid gap-1">
-          Sort by
-          <select
-            value={sortIndex}
-            onChange={(e) => setSortIndex(Number(e.target.value))}
-          >
-            {order.map(({ label }, i) => (
-              <option key={label} value={i}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
+        <WorkspaceSelect
+          id="snippet-language"
+          label="Language"
+          items={languageOptions}
+          value={language}
+          onChange={setLanguage}
+        />
+        <WorkspaceSelect
+          id="snippet-visibility"
+          label="Visibility"
+          items={visibilityOptions}
+          value={visibility}
+          onChange={setVisibility}
+        />
+        <WorkspaceSelect
+          id="snippet-sort"
+          label="Sort by"
+          items={sortOptions}
+          value={sortIndex}
+          onChange={setSortIndex}
+        />
       </div>
 
       <LibraryResults

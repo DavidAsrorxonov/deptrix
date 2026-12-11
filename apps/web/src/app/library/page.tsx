@@ -8,12 +8,25 @@ import { LibraryProvider } from "@/features/library/library-provider";
 import { LibraryWorkspace } from "@/features/library/library-workspace";
 import { Button } from "@/components/ui/button";
 import { useTheme } from "next-themes";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 export default function LibraryPage() {
   const { data: session, isPending, error, refetch } = authClient.useSession();
   const [busy, setBusy] = useState(false);
   const { theme, setTheme } = useTheme();
   const [message, setMessage] = useState("");
+
+  const themes = [
+    { label: "Light", value: "light" },
+    { label: "System", value: "system" },
+    { label: "Dark", value: "dark" },
+  ];
 
   async function signOut() {
     setBusy(true);
@@ -54,17 +67,27 @@ export default function LibraryPage() {
           <Button variant="ghost" size="sm" disabled={busy} onClick={signOut}>
             Sign out
           </Button>
-          <label className="ml-auto flex items-center gap-2">
-            Theme
-            <select
+          <div className="ml-auto flex items-center gap-2">
+            <label htmlFor="library-theme">Theme</label>
+            <Select
+              items={themes}
               value={theme ?? "system"}
-              onChange={(e) => setTheme(e.target.value)}
+              onValueChange={(value) => {
+                if (value != null) setTheme(value);
+              }}
             >
-              <option value="light">Light</option>
-              <option value="system">System</option>
-              <option value="dark">Dark</option>
-            </select>
-          </label>
+              <SelectTrigger id="library-theme" className="w-28">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {themes.map(({ label, value }) => (
+                  <SelectItem key={value} value={value}>
+                    {label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
         </div>
         {message && <p role="alert">{message}</p>}
       </footer>

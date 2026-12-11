@@ -30,7 +30,7 @@ function ResultList({ filter, sort, clearFilters }: Options) {
   const { data, loading, error, fetchMore, refetch } = useQuery(
     LibrarySnippetsDocument,
     {
-      variables: { filter, sort, first: 2, after: null },
+      variables: { filter, sort, first: 20, after: null },
       fetchPolicy: "network-only",
       refetchWritePolicy: "overwrite",
     },
