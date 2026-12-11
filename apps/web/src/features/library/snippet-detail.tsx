@@ -23,6 +23,7 @@ export function SnippetDetail({ id }: { id: string }) {
 
   return (
     <div className="grid min-w-0 gap-2 pb-3">
+      <h2 className="wrap-break-word text-lg font-medium">{snippet.title}</h2>
       {snippet.description && (
         <p className="whitespace-pre-wrap wrap-break-word">
           {snippet.description}

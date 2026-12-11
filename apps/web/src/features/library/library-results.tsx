@@ -1,7 +1,8 @@
 "use client";
 
 import { useQuery } from "@apollo/client/react";
-import { useState } from "react";
+import Link from "next/link";
+import { useSelectedLayoutSegment } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -11,7 +12,6 @@ import {
 } from "@/gql/graphql";
 import { snippetListKey } from "./library-client";
 import { Retry, useNextPage, useSessionRedirect } from "./library-feedback";
-import { SnippetDetail } from "./snippet-detail";
 
 type Options = {
   filter: SnippetFilterInput;
@@ -26,7 +26,7 @@ export function LibraryResults(props: Options) {
 }
 
 function ResultList({ filter, sort, clearFilters }: Options) {
-  const [open, setOpen] = useState<string | null>(null);
+  const selectedId = useSelectedLayoutSegment();
   const { data, loading, error, fetchMore, refetch } = useQuery(
     LibrarySnippetsDocument,
     {
@@ -76,36 +76,26 @@ function ResultList({ filter, sort, clearFilters }: Options) {
         {page.edges.length} of {page.totalCount} snippets
       </p>
       <ul className="divide-y divide-border border-y border-border">
-        {page.edges.map(({ node }) => {
-          const expanded = open === node.id;
-          return (
-            <li key={node.id} className="min-w-0">
-              <button
-                type="button"
-                aria-expanded={expanded}
-                aria-controls={expanded ? "open-snippet-detail" : undefined}
-                onClick={() => setOpen(expanded ? null : node.id)}
-                className="group grid w-full gap-1 py-3 text-left"
-              >
-                <span className="wrap-break-word font-medium underline-offset-4 group-hover:underline">
-                  {node.title}
-                </span>
-                <span className="wrap-break-word text-xs text-muted-foreground">
-                  {[
-                    node.language,
-                    node.visibility,
-                    ...node.tags.map((t) => "#" + t.name),
-                  ].join(" · ")}
-                </span>
-              </button>
-              {expanded && (
-                <div id="open-snippet-detail">
-                  <SnippetDetail id={node.id} />
-                </div>
-              )}
-            </li>
-          );
-        })}
+        {page.edges.map(({ node }) => (
+          <li key={node.id} className="min-w-0">
+            <Link
+              href={`/library/${encodeURIComponent(node.id)}`}
+              aria-current={selectedId === node.id ? "page" : undefined}
+              className="group grid gap-1 py-3 aria-[current=page]:text-primary"
+            >
+              <span className="wrap-break-word font-medium underline-offset-4 group-hover:underline">
+                {node.title}
+              </span>
+              <span className="wrap-break-word text-xs text-muted-foreground">
+                {[
+                  node.language,
+                  node.visibility,
+                  ...node.tags.map((tag) => "#" + tag.name),
+                ].join(" · ")}
+              </span>
+            </Link>
+          </li>
+        ))}
       </ul>
       {page.pageInfo.hasNextPage && cursor && (
         <Button
