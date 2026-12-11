@@ -14,9 +14,11 @@ import type { TypedDocumentNode as DocumentNode } from '@graphql-typed-document-
  * Learn more about it here: https://the-guild.dev/graphql/codegen/plugins/presets/preset-client#reducing-bundle-size
  */
 type Documents = {
+    "mutation CreateLibrarySnippet($input: CreateSnippetInput!) {\n  createSnippet(input: $input) {\n    __typename\n    ... on Snippet {\n      id\n    }\n    ... on ValidationError {\n      field\n      message\n    }\n  }\n}": typeof types.CreateLibrarySnippetDocument,
     "fragment LibraryRow on Snippet {\n  id\n  title\n  language\n  visibility\n  updatedAt\n  tags {\n    id\n    name\n  }\n}\n\nfragment LibraryPageInfo on PageInfo {\n  startCursor\n  endCursor\n  hasPreviousPage\n  hasNextPage\n}\n\nquery LibrarySnippets($filter: SnippetFilterInput, $sort: SnippetSortInput, $first: Int!, $after: String) {\n  snippets(filter: $filter, sort: $sort, first: $first, after: $after) {\n    edges {\n      cursor\n      node {\n        ...LibraryRow\n      }\n    }\n    pageInfo {\n      ...LibraryPageInfo\n    }\n    totalCount\n  }\n}\n\nquery LibraryTags($search: String, $first: Int!, $after: String) {\n  tags(search: $search, first: $first, after: $after) {\n    edges {\n      cursor\n      node {\n        id\n        name\n        snippetCount\n      }\n    }\n    pageInfo {\n      ...LibraryPageInfo\n    }\n    totalCount\n  }\n}\n\nquery LibrarySnippet($id: ID!) {\n  snippet(id: $id) {\n    ...LibraryRow\n    description\n    filename\n    code\n    createdAt\n  }\n}": typeof types.LibraryRowFragmentDoc,
 };
 const documents: Documents = {
+    "mutation CreateLibrarySnippet($input: CreateSnippetInput!) {\n  createSnippet(input: $input) {\n    __typename\n    ... on Snippet {\n      id\n    }\n    ... on ValidationError {\n      field\n      message\n    }\n  }\n}": types.CreateLibrarySnippetDocument,
     "fragment LibraryRow on Snippet {\n  id\n  title\n  language\n  visibility\n  updatedAt\n  tags {\n    id\n    name\n  }\n}\n\nfragment LibraryPageInfo on PageInfo {\n  startCursor\n  endCursor\n  hasPreviousPage\n  hasNextPage\n}\n\nquery LibrarySnippets($filter: SnippetFilterInput, $sort: SnippetSortInput, $first: Int!, $after: String) {\n  snippets(filter: $filter, sort: $sort, first: $first, after: $after) {\n    edges {\n      cursor\n      node {\n        ...LibraryRow\n      }\n    }\n    pageInfo {\n      ...LibraryPageInfo\n    }\n    totalCount\n  }\n}\n\nquery LibraryTags($search: String, $first: Int!, $after: String) {\n  tags(search: $search, first: $first, after: $after) {\n    edges {\n      cursor\n      node {\n        id\n        name\n        snippetCount\n      }\n    }\n    pageInfo {\n      ...LibraryPageInfo\n    }\n    totalCount\n  }\n}\n\nquery LibrarySnippet($id: ID!) {\n  snippet(id: $id) {\n    ...LibraryRow\n    description\n    filename\n    code\n    createdAt\n  }\n}": types.LibraryRowFragmentDoc,
 };
 
@@ -34,6 +36,10 @@ const documents: Documents = {
  */
 export function graphql(source: string): unknown;
 
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "mutation CreateLibrarySnippet($input: CreateSnippetInput!) {\n  createSnippet(input: $input) {\n    __typename\n    ... on Snippet {\n      id\n    }\n    ... on ValidationError {\n      field\n      message\n    }\n  }\n}"): (typeof documents)["mutation CreateLibrarySnippet($input: CreateSnippetInput!) {\n  createSnippet(input: $input) {\n    __typename\n    ... on Snippet {\n      id\n    }\n    ... on ValidationError {\n      field\n      message\n    }\n  }\n}"];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */

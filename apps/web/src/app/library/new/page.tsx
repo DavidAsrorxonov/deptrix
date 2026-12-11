@@ -1,3 +1,5 @@
+import { CreateSnippetForm } from "@/features/library/create-snippet-form";
+
 export default function NewSnippetPage() {
-  return <h2 className="text-lg font-medium">New snippet</h2>;
+  return <CreateSnippetForm />;
 }

@@ -1,0 +1,12 @@
+mutation CreateLibrarySnippet($input: CreateSnippetInput!) {
+  createSnippet(input: $input) {
+    __typename
+    ... on Snippet {
+      id
+    }
+    ... on ValidationError {
+      field
+      message
+    }
+  }
+}

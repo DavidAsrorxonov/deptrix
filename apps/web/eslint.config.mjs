@@ -9,6 +9,7 @@ const eslintConfig = defineConfig([
   globalIgnores([
     // Default ignores of eslint-config-next:
     "src/gql/**",
+    "public/monaco/**",
     ".next/**",
     "out/**",
     "build/**",

@@ -1,13 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import type {
   SnippetLanguage,
   SnippetSortInput,
@@ -15,34 +8,12 @@ import type {
 } from "@/gql/graphql";
 import { LibraryTags } from "./library-tags";
 import { LibraryResults } from "./library-results";
-
-const languages = {
-  BASH: "Bash",
-  C: "C",
-  CPP: "C++",
-  CSHARP: "C#",
-  CSS: "CSS",
-  GO: "Go",
-  HTML: "HTML",
-  JAVA: "Java",
-  JAVASCRIPT: "JavaScript",
-  JSON: "JSON",
-  MARKDOWN: "Markdown",
-  PLAINTEXT: "Plain text",
-  PYTHON: "Python",
-  RUST: "Rust",
-  SQL: "SQL",
-  SWIFT: "Swift",
-  TYPESCRIPT: "TypeScript",
-  YAML: "YAML",
-} satisfies Record<SnippetLanguage, string>;
+import { snippetLanguageOptions } from "./snippet-languages";
+import { WorkspaceSelect } from "./workspace-select";
 
 const languageOptions = [
   { value: "" as const, label: "All languages" },
-  ...(Object.keys(languages) as SnippetLanguage[]).map((value) => ({
-    value,
-    label: languages[value],
-  })),
+  ...snippetLanguageOptions,
 ];
 
 const visibilityOptions = [
@@ -61,48 +32,6 @@ const order = [
 ] satisfies (SnippetSortInput & { label: string })[];
 
 const sortOptions = order.map(({ label }, value) => ({ label, value }));
-
-function WorkspaceSelect<T extends string | number>({
-  id,
-  label,
-  items,
-  value,
-  onChange,
-}: {
-  id: string;
-  label: string;
-  items: ReadonlyArray<{ value: T; label: string }>;
-  value: T;
-  onChange: (value: T) => void;
-}) {
-  return (
-    <div className="grid gap-1">
-      <label htmlFor={id}>{label}</label>
-      <Select<T>
-        items={items}
-        value={value}
-        onValueChange={(next) => {
-          if (next != null) onChange(next);
-        }}
-      >
-        <SelectTrigger id={id}>
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent className="w-max min-w-(--anchor-width) bg-background text-foreground">
-          {items.map((item) => (
-            <SelectItem
-              key={item.value}
-              value={item.value}
-              className="data-highlighted:bg-muted"
-            >
-              {item.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </div>
-  );
-}
 
 export function LibraryWorkspace() {
   const input = useRef<HTMLInputElement>(null);
