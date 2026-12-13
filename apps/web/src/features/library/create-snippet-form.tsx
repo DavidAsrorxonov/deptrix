@@ -1,7 +1,6 @@
 "use client";
 
 import { useMutation } from "@apollo/client/react";
-import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
@@ -14,11 +13,7 @@ import {
 import { useSessionRedirect } from "./library-feedback";
 import { snippetLanguageOptions } from "./snippet-languages";
 import { WorkspaceSelect } from "./workspace-select";
-
-const SnippetEditor = dynamic(() => import("./snippet-editor"), {
-  ssr: false,
-  loading: () => <p role="status">Loading code editor…</p>,
-});
+import { SnippetEditor } from "./lazy-snippet-editor";
 
 const fieldClass =
   "w-full rounded-md border border-border bg-background px-3 py-2";

@@ -31,6 +31,13 @@ export function LibraryShell({ children }: { children: ReactNode }) {
   ];
 
   async function signOut() {
+    if (
+      !window.dispatchEvent(
+        new Event("library-before-sign-out", { cancelable: true }),
+      )
+    )
+      return;
+
     setBusy(true);
     setMessage("");
     try {

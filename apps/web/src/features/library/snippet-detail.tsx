@@ -3,14 +3,45 @@
 import { useQuery } from "@apollo/client/react";
 import { LibrarySnippetDocument } from "@/gql/graphql";
 import { Retry, useSessionRedirect } from "./library-feedback";
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { CopyCodeButton } from "./copy-code-button";
+import { DeleteSnippetButton } from "./delete-snippet-button";
+import { EditSnippetForm, type SavedSnippet } from "./edit-snippet-form";
 
 export function SnippetDetail({ id }: { id: string }) {
+  const [editing, setEditing] = useState<SavedSnippet | null>(null);
   const { data, loading, error, refetch } = useQuery(LibrarySnippetDocument, {
     variables: { id },
     fetchPolicy: "cache-and-network",
   });
   const redirecting = useSessionRedirect(error);
   if (redirecting) return <p role="status">Checking your session...</p>;
+
+  async function beginEdit() {
+    try {
+      const fresh = await refetch();
+      if (fresh.data?.snippet) setEditing(fresh.data.snippet);
+    } catch {
+      // The existing query error view offers Retry.
+    }
+  }
+
+  function closeEditor() {
+    setEditing(null);
+    void refetch().catch(() => {});
+  }
+
+  if (editing) {
+    return (
+      <EditSnippetForm
+        key={editing.id}
+        original={editing}
+        close={closeEditor}
+      />
+    );
+  }
+
   if (error)
     return (
       <Retry message="Could not load this snippet." retry={() => refetch()} />
@@ -42,6 +73,14 @@ export function SnippetDetail({ id }: { id: string }) {
       >
         <code>{snippet.code}</code>
       </pre>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="button" size="sm" disabled={loading} onClick={beginEdit}>
+          Edit
+        </Button>
+        <CopyCodeButton code={snippet.code} />
+        <DeleteSnippetButton id={snippet.id} title={snippet.title} />
+      </div>
     </div>
   );
 }

@@ -1,0 +1,20 @@
+mutation UpdateLibrarySnippet($id: ID!, $input: UpdateSnippetInput!) {
+  updateSnippet(id: $id, input: $input) {
+    ... on Snippet {
+      ...LibraryRow
+      description
+      filename
+      code
+      createdAt
+    }
+    ... on ValidationError {
+      errorCode: code
+      field
+      message
+    }
+  }
+}
+
+mutation DeleteLibrarySnippet($id: ID!) {
+  deleteSnippet(id: $id)
+}
