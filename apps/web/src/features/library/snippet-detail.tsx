@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { CopyCodeButton } from "./copy-code-button";
 import { DeleteSnippetButton } from "./delete-snippet-button";
 import { EditSnippetForm, type SavedSnippet } from "./edit-snippet-form";
+import { SnippetTagControls } from "./snippet-tag-controls";
 
 export function SnippetDetail({ id }: { id: string }) {
   const [editing, setEditing] = useState<SavedSnippet | null>(null);
@@ -73,6 +74,12 @@ export function SnippetDetail({ id }: { id: string }) {
       >
         <code>{snippet.code}</code>
       </pre>
+
+      <SnippetTagControls
+        key={snippet.id}
+        snippetId={snippet.id}
+        tags={snippet.tags}
+      />
 
       <div className="flex flex-wrap items-center gap-2">
         <Button type="button" size="sm" disabled={loading} onClick={beginEdit}>

@@ -1,0 +1,39 @@
+mutation SetLibrarySnippetTags($snippetId: ID!, $tags: [String!]!) {
+  setSnippetTags(snippetId: $snippetId, tags: $tags) {
+    __typename
+    ... on Snippet {
+      id
+      updatedAt
+      tags {
+        id
+        name
+        snippetCount
+      }
+    }
+    ... on ValidationError {
+      code
+      field
+      message
+    }
+  }
+}
+
+mutation RenameLibraryTag($id: ID!, $name: String!) {
+  renameTag(id: $id, name: $name) {
+    __typename
+    ... on Tag {
+      id
+      name
+      snippetCount
+    }
+    ... on ValidationError {
+      code
+      field
+      message
+    }
+  }
+}
+
+mutation DeleteLibraryTag($id: ID!) {
+  deleteTag(id: $id)
+}

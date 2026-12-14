@@ -2,7 +2,7 @@
 
 import { useQuery } from "@apollo/client/react";
 import Link from "next/link";
-import { useSelectedLayoutSegment } from "next/navigation";
+import { useParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -26,7 +26,7 @@ export function LibraryResults(props: Options) {
 }
 
 function ResultList({ filter, sort, clearFilters }: Options) {
-  const selectedId = useSelectedLayoutSegment();
+  const { id: selectedId } = useParams();
   const { data, loading, error, fetchMore, refetch } = useQuery(
     LibrarySnippetsDocument,
     {

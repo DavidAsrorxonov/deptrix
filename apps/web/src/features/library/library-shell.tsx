@@ -1,6 +1,6 @@
 "use client";
 
-import { redirect, useSelectedLayoutSegment } from "next/navigation";
+import { redirect, usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { authClient } from "@/features/auth/client";
 import Link from "next/link";
@@ -17,8 +17,9 @@ import {
 } from "@/components/ui/select";
 
 export function LibraryShell({ children }: { children: ReactNode }) {
-  const segment = useSelectedLayoutSegment();
-  const showDetail = segment !== null;
+  const pathname = usePathname();
+  const onTags = pathname === "/tags";
+  const showDetail = pathname.startsWith("/library/");
   const { data: session, isPending, error, refetch } = authClient.useSession();
   const [busy, setBusy] = useState(false);
   const { theme, setTheme } = useTheme();
@@ -63,42 +64,60 @@ export function LibraryShell({ children }: { children: ReactNode }) {
     <main
       className={`library mx-auto flex min-h-svh w-full flex-col gap-5 px-5 py-8 text-sm sm:py-12 ${showDetail ? "max-w-6xl" : "max-w-2xl"}`}
     >
-      <header className="flex items-center justify-between gap-4">
-        <h1 className="text-xl font-medium sm:text-2xl">Library</h1>
-        {segment !== "new" && (
-          <Link href="/library/new" className={buttonVariants({ size: "sm" })}>
-            New snippet
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="text-xl font-medium sm:text-2xl">
+          {onTags ? "Tags" : "Library"}
+        </h1>
+        <nav aria-label="Workspace" className="flex items-center gap-3">
+          <Link
+            href={onTags ? "/library" : "/tags"}
+            className="text-primary underline underline-offset-4"
+          >
+            {onTags ? "Back to library" : "Manage tags"}
           </Link>
-        )}
+          {pathname !== "/library/new" && (
+            <Link
+              href="/library/new"
+              className={buttonVariants({ size: "sm" })}
+            >
+              New snippet
+            </Link>
+          )}
+        </nav>
       </header>
+
       <LibraryProvider
         key={JSON.stringify([session.user.id, session.session.id])}
       >
-        <div
-          className={
-            showDetail
-              ? "grid items-start gap-6 lg:grid-cols-[minmax(18rem,2fr)_minmax(0,3fr)]"
-              : "grid"
-          }
-        >
-          <div className={showDetail ? "hidden min-w-0 lg:block" : "min-w-0"}>
-            <LibraryWorkspace />
-          </div>
-          {showDetail && (
-            <section
-              aria-label="Snippet workspace"
-              className="grid min-w-0 gap-4 lg:border-l lg:border-border lg:pl-6"
-            >
-              <Link
-                href="/library"
-                className="w-fit text-xs text-primary underline underline-offset-4"
+        {onTags ? (
+          children
+        ) : (
+          <div
+            className={
+              showDetail
+                ? "grid items-start gap-6 lg:grid-cols-[minmax(18rem,2fr)_minmax(0,3fr)]"
+                : "grid"
+            }
+          >
+            <div className={showDetail ? "hidden min-w-0 lg:block" : "min-w-0"}>
+              <LibraryWorkspace />
+            </div>
+            {showDetail && (
+              <section
+                aria-label="Snippet workspace"
+                className="grid min-w-0 gap-4 lg:border-l lg:border-border lg:pl-6"
               >
-                Back to results
-              </Link>
-              {children}
-            </section>
-          )}
-        </div>
+                <Link
+                  href="/library"
+                  className="w-fit text-xs text-primary underline underline-offset-4"
+                >
+                  Back to results
+                </Link>
+                {children}
+              </section>
+            )}
+          </div>
+        )}
       </LibraryProvider>
       <footer className="mt-auto grid gap-3 border-t border-border pt-5 text-xs text-muted-foreground">
         <p className="break-all">{session.user.email}</p>
