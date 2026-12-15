@@ -32,6 +32,7 @@ export function TagManagerRow({
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState("");
   const lock = useRef(false);
+  const cancelRef = useRef<HTMLButtonElement>(null);
   const [rename, renaming] = useMutation(RenameLibraryTagDocument, {
     refetchQueries: ({ data }) =>
       data?.renameTag.__typename === "Tag" ? "active" : [],
@@ -155,7 +156,10 @@ export function TagManagerRow({
             >
               Delete
             </AlertDialogTrigger>
-            <AlertDialogContent className="bg-background text-foreground">
+            <AlertDialogContent
+              className="bg-background text-foreground"
+              initialFocus={cancelRef}
+            >
               <AlertDialogHeader>
                 <AlertDialogTitle>Delete “{tag.name}”?</AlertDialogTitle>
                 <AlertDialogDescription>
@@ -165,7 +169,9 @@ export function TagManagerRow({
               </AlertDialogHeader>
               {message && <p role="alert">{message}</p>}
               <AlertDialogFooter>
-                <AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel>
+                <AlertDialogCancel ref={cancelRef} disabled={busy}>
+                  Cancel
+                </AlertDialogCancel>
                 <Button type="button" disabled={busy} onClick={confirmDelete}>
                   Delete tag
                 </Button>

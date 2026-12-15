@@ -13,7 +13,7 @@ import {
 import { useSessionRedirect } from "./library-feedback";
 import { WorkspaceSelect } from "./workspace-select";
 import { snippetLanguageOptions } from "./snippet-languages";
-import SnippetEditor from "./snippet-editor";
+import { SnippetEditor } from "./lazy-snippet-editor";
 import { CopyCodeButton } from "./copy-code-button";
 
 export type SavedSnippet = NonNullable<LibrarySnippetQuery["snippet"]>;
@@ -110,7 +110,7 @@ export function EditSnippetForm({
         close();
       } else if (result?.__typename === "ValidationError") {
         setConflict(result.errorCode === "CONFLICT");
-        setMessage(result.message);
+        setMessage([result.field, result.message].filter(Boolean).join(": "));
       } else {
         setMessage("Could not confirm the save. Your draft is still here.");
       }
@@ -127,6 +127,7 @@ export function EditSnippetForm({
     <form
       onSubmit={save}
       aria-labelledby="edit-heading"
+      aria-describedby={message ? "edit-feedback" : undefined}
       className="grid min-w-0 gap-4"
     >
       <h2 id="edit-heading" className="text-lg font-medium">
@@ -182,7 +183,9 @@ export function EditSnippetForm({
           <CopyCodeButton code={draft.code} />
         </div>
       </fieldset>
-      {message && <p role="alert">{message}</p>}
+      <p id="edit-feedback" role="alert" aria-atomic="true" className="empty:sr-only">
+        {message}
+      </p>
     </form>
   );
 }

@@ -161,6 +161,7 @@ export function CreateSnippetForm() {
     <form
       onSubmit={save}
       aria-labelledby="create-heading"
+      aria-describedby={message ? "create-feedback" : undefined}
       className="grid min-w-0 gap-4"
     >
       <div className="grid gap-1">
@@ -168,6 +169,7 @@ export function CreateSnippetForm() {
         <input
           id="import-source"
           type="file"
+          disabled={reading || loading}
           aria-describedby="import-source-help"
           className="min-w-0 max-w-full text-sm file:mr-3 file:rounded-md file:border file:border-border file:bg-background file:px-3 file:py-1.5 file:text-foreground"
           onChange={(event) => {
@@ -244,7 +246,9 @@ export function CreateSnippetForm() {
           {loading ? "Saving…" : "Save snippet"}
         </Button>
       </fieldset>
-      {message && <p role="alert">{message}</p>}
+      <p id="create-feedback" role="alert" aria-atomic="true" className="empty:sr-only">
+        {message}
+      </p>
     </form>
   );
 }

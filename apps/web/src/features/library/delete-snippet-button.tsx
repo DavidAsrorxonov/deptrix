@@ -33,6 +33,7 @@ export function DeleteSnippetButton({
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState("");
   const lock = useRef(false);
+  const cancelRef = useRef<HTMLButtonElement>(null);
   const [remove, { loading, error }] = useMutation(
     DeleteLibrarySnippetDocument,
     {
@@ -87,7 +88,10 @@ export function DeleteSnippetButton({
       >
         Delete
       </AlertDialogTrigger>
-      <AlertDialogContent className="bg-background text-foreground">
+      <AlertDialogContent
+        className="bg-background text-foreground"
+        initialFocus={cancelRef}
+      >
         <AlertDialogHeader>
           <AlertDialogTitle>Delete “{title}”?</AlertDialogTitle>
           <AlertDialogDescription>
@@ -96,7 +100,9 @@ export function DeleteSnippetButton({
         </AlertDialogHeader>
         {message && <p role="alert">{message}</p>}
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={loading}>Cancel</AlertDialogCancel>
+          <AlertDialogCancel ref={cancelRef} disabled={loading}>
+            Cancel
+          </AlertDialogCancel>
           <Button type="button" disabled={loading} onClick={confirmDelete}>
             {loading ? "Deleting…" : "Delete snippet"}
           </Button>

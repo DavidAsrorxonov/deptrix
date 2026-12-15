@@ -20,6 +20,11 @@
   --primary-foreground: #062e29;
 }
 @theme inline {
+  --color-popover: var(--background);
+  --color-popover-foreground: var(--foreground);
+  --color-accent: var(--muted);
+  --color-accent-foreground: var(--foreground);
+
   --font-sans: var(--font-plex);
   --font-mono: var(--font-plex);
   --color-background: var(--background);
@@ -39,10 +44,25 @@ body {
   color: var(--background);
   background: var(--foreground);
 }
-.library :focus-visible {
+.library :focus-visible,
+[data-slot="alert-dialog-content"] :focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 3px;
 }
+
+[data-slot="select-item"][data-highlighted] {
+  background: var(--muted);
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+
+[data-slot="alert-dialog-content"] {
+  width: calc(100% - 2rem);
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
 .library select,
 .library input[type="search"] {
   @apply rounded-md border border-border bg-background px-2 py-1.5 text-foreground;

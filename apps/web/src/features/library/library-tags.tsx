@@ -48,12 +48,13 @@ export function LibraryTags({
       {page.edges.map(({ node }) => (
         <Button
           key={node.id}
+          className="max-w-full"
           size={"sm"}
           variant={"outline"}
           aria-pressed={selected === node.name}
           onClick={() => select(selected === node.name ? null : node.name)}
         >
-          {node.name}{" "}
+          <span className="min-w-0 truncate">{node.name}</span>
           <span className="text-muted-foreground">{node.snippetCount}</span>
         </Button>
       ))}

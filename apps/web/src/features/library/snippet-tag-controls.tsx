@@ -58,8 +58,9 @@ export function SnippetTagControls({ snippetId, tags }: Props) {
       {tags.length > 0 ? (
         <ul className="flex flex-wrap gap-2">
           {tags.map((tag) => (
-            <li key={tag.id}>
+            <li key={tag.id} className="min-w-0 max-w-full">
               <Button
+                className="max-w-full"
                 type="button"
                 size="sm"
                 variant="outline"
@@ -74,7 +75,8 @@ export function SnippetTagControls({ snippetId, tags }: Props) {
                   )
                 }
               >
-                {tag.name} <span aria-hidden="true">×</span>
+                <span className="min-w-0 truncate">{tag.name}</span>
+                <span aria-hidden="true">×</span>
               </Button>
             </li>
           ))}
