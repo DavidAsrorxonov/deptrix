@@ -1,5 +1,9 @@
 import { db } from "../database.js";
-import { makeLibraryReads, type LibraryReads } from "./library-reads.js";
+import {
+  makeLibraryReads,
+  makeSnippetFields,
+  type LibraryReads,
+} from "./library-reads.js";
 import { readFileSync } from "node:fs";
 import { getOperationAST, GraphQLError } from "graphql";
 import { createSchema, createYoga, type Plugin } from "graphql-yoga";
@@ -18,9 +22,11 @@ import {
 import { makeTagCounts } from "./tags.js";
 import { dateTime } from "./values.js";
 import { searchSnippets, searchTags } from "./library-search.js";
+import { changeDependency } from "./dependencies.js";
 
 type GraphQLContext = {
   reads?: LibraryReads;
+  mutationFields?: ReturnType<typeof makeSnippetFields>;
   tagCounts: ReturnType<typeof makeTagCounts>;
   viewer: Awaited<ReturnType<typeof resolveViewerProfile>>;
 };
@@ -43,6 +49,11 @@ function libraryReads(ctx: GraphQLContext) {
   if (ctx.reads) return ctx.reads;
   ownerId(ctx);
   throw new Error("Missing library query transaction.");
+}
+
+function snippetFields(ctx: GraphQLContext) {
+  if (ctx.reads) return ctx.reads;
+  return (ctx.mutationFields ??= makeSnippetFields(db, ownerId(ctx), false));
 }
 
 const snapshotPlugin: Plugin<GraphQLContext> = {
@@ -91,6 +102,10 @@ const resolvers = {
     __resolveType: (result) => result.__typename ?? null,
   },
   Mutation: {
+    linkDependency: (_parent, { snippetId, dependsOnId }, ctx) =>
+      changeDependency(ownerId(ctx), snippetId, dependsOnId, "link"),
+    unlinkDependency: (_parent, { snippetId, dependsOnId }, ctx) =>
+      changeDependency(ownerId(ctx), snippetId, dependsOnId, "unlink"),
     setSnippetTags: (_parent, { snippetId, tags }, ctx) =>
       setSnippetTags(ownerId(ctx), snippetId, tags),
     renameTag: (_parent, { id, name }, ctx) =>
@@ -104,9 +119,13 @@ const resolvers = {
   },
   Snippet: {
     tags: (snippet, _args, ctx) =>
-      snippet.tags ?? libraryReads(ctx).tagsBySnippet.load(snippet.rowId),
+      snippet.tags ?? snippetFields(ctx).tagsBySnippet.load(snippet.rowId),
     code: (snippet, _args, ctx) =>
-      snippet.code ?? libraryReads(ctx).codeBySnippet.load(snippet.rowId),
+      snippet.code ?? snippetFields(ctx).codeBySnippet.load(snippet.rowId),
+    dependencies: (snippet, _args, ctx) =>
+      snippetFields(ctx).dependencies.load(snippet.rowId),
+    dependents: (snippet, _args, ctx) =>
+      snippetFields(ctx).dependents.load(snippet.rowId),
   },
   SnippetConnection: { totalCount: (page) => page.totalCount() },
   TagConnection: { totalCount: (page) => page.totalCount() },
@@ -114,6 +133,12 @@ const resolvers = {
     snippetCount: (tag, _args, ctx) => ctx.tagCounts.load(tag.rowId),
   },
   RenameTagResult: {
+    __resolveType: (result) => result.__typename ?? null,
+  },
+  LinkDependencyResult: {
+    __resolveType: (result) => result.__typename ?? null,
+  },
+  UnlinkDependencyResult: {
     __resolveType: (result) => result.__typename ?? null,
   },
   SetSnippetTagsResult: {

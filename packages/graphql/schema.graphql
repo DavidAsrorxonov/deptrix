@@ -37,6 +37,8 @@ enum ValidationErrorCode {
   LIMIT_EXCEEDED
   NOT_FOUND
   CONFLICT
+  SELF_DEPENDENCY
+  CIRCULAR_DEPENDENCY
 }
 
 type Viewer {
@@ -68,6 +70,8 @@ type Snippet implements Node {
   createdAt: DateTime!
   updatedAt: DateTime!
   tags: [Tag!]!
+  dependencies: [Snippet!]!
+  dependents: [Snippet!]!
 }
 
 enum SortField {
@@ -122,6 +126,8 @@ input UpdateSnippetInput {
 union UpdateSnippetResult = Snippet | ValidationError
 union SetSnippetTagsResult = Snippet | ValidationError
 union RenameTagResult = Tag | ValidationError
+union LinkDependencyResult = Snippet | ValidationError
+union UnlinkDependencyResult = Snippet | ValidationError
 
 type PageInfo {
   startCursor: String
@@ -174,4 +180,6 @@ type Mutation {
   setSnippetTags(snippetId: ID!, tags: [String!]!): SetSnippetTagsResult!
   renameTag(id: ID!, name: String!): RenameTagResult!
   deleteTag(id: ID!): Boolean!
+  linkDependency(snippetId: ID!, dependsOnId: ID!): LinkDependencyResult!
+  unlinkDependency(snippetId: ID!, dependsOnId: ID!): UnlinkDependencyResult!
 }

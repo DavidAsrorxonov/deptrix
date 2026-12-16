@@ -32,13 +32,17 @@ export type CreateSnippetInput = {
 
 export type CreateSnippetResult = Snippet | ValidationError;
 
+export type LinkDependencyResult = Snippet | ValidationError;
+
 export type Mutation = {
   __typename?: 'Mutation';
   createSnippet: CreateSnippetResult;
   deleteSnippet: Scalars['Boolean']['output'];
   deleteTag: Scalars['Boolean']['output'];
+  linkDependency: LinkDependencyResult;
   renameTag: RenameTagResult;
   setSnippetTags: SetSnippetTagsResult;
+  unlinkDependency: UnlinkDependencyResult;
   updateSnippet: UpdateSnippetResult;
 };
 
@@ -58,6 +62,12 @@ export type MutationDeleteTagArgs = {
 };
 
 
+export type MutationLinkDependencyArgs = {
+  dependsOnId: Scalars['ID']['input'];
+  snippetId: Scalars['ID']['input'];
+};
+
+
 export type MutationRenameTagArgs = {
   id: Scalars['ID']['input'];
   name: Scalars['String']['input'];
@@ -67,6 +77,12 @@ export type MutationRenameTagArgs = {
 export type MutationSetSnippetTagsArgs = {
   snippetId: Scalars['ID']['input'];
   tags: Array<Scalars['String']['input']>;
+};
+
+
+export type MutationUnlinkDependencyArgs = {
+  dependsOnId: Scalars['ID']['input'];
+  snippetId: Scalars['ID']['input'];
 };
 
 
@@ -131,6 +147,8 @@ export type Snippet = Node & {
   __typename?: 'Snippet';
   code: Scalars['String']['output'];
   createdAt: Scalars['DateTime']['output'];
+  dependencies: Array<Snippet>;
+  dependents: Array<Snippet>;
   description?: Maybe<Scalars['String']['output']>;
   filename?: Maybe<Scalars['String']['output']>;
   id: Scalars['ID']['output'];
@@ -223,6 +241,8 @@ export type TagEdge = {
   node: Tag;
 };
 
+export type UnlinkDependencyResult = Snippet | ValidationError;
+
 export type UpdateSnippetInput = {
   code?: InputMaybe<Scalars['String']['input']>;
   description?: InputMaybe<Scalars['String']['input']>;
@@ -242,10 +262,12 @@ export type ValidationError = {
 };
 
 export type ValidationErrorCode =
+  | 'CIRCULAR_DEPENDENCY'
   | 'CONFLICT'
   | 'INVALID_INPUT'
   | 'LIMIT_EXCEEDED'
-  | 'NOT_FOUND';
+  | 'NOT_FOUND'
+  | 'SELF_DEPENDENCY';
 
 export type Viewer = {
   __typename?: 'Viewer';
@@ -331,11 +353,19 @@ export type ResolversUnionTypes<_RefType extends Record<string, unknown>> = {
     | ( SnippetView )
     | ( ValidationError )
   ;
+  LinkDependencyResult:
+    | ( SnippetView )
+    | ( ValidationError )
+  ;
   RenameTagResult:
     | ( TagView )
     | ( ValidationError )
   ;
   SetSnippetTagsResult:
+    | ( SnippetView )
+    | ( ValidationError )
+  ;
+  UnlinkDependencyResult:
     | ( SnippetView )
     | ( ValidationError )
   ;
@@ -361,6 +391,7 @@ export type ResolversTypes = {
   DateTime: ResolverTypeWrapper<Scalars['DateTime']['output']>;
   ID: ResolverTypeWrapper<Scalars['ID']['output']>;
   Int: ResolverTypeWrapper<Scalars['Int']['output']>;
+  LinkDependencyResult: ResolverTypeWrapper<ResolversUnionTypes<ResolversTypes>['LinkDependencyResult']>;
   Mutation: ResolverTypeWrapper<Record<PropertyKey, never>>;
   Node: ResolverTypeWrapper<ResolversInterfaceTypes<ResolversTypes>['Node']>;
   PageInfo: ResolverTypeWrapper<PageInfo>;
@@ -380,6 +411,7 @@ export type ResolversTypes = {
   Tag: ResolverTypeWrapper<TagView>;
   TagConnection: ResolverTypeWrapper<TagPage>;
   TagEdge: ResolverTypeWrapper<Omit<TagEdge, 'node'> & { node: ResolversTypes['Tag'] }>;
+  UnlinkDependencyResult: ResolverTypeWrapper<ResolversUnionTypes<ResolversTypes>['UnlinkDependencyResult']>;
   UpdateSnippetInput: UpdateSnippetInput;
   UpdateSnippetResult: ResolverTypeWrapper<ResolversUnionTypes<ResolversTypes>['UpdateSnippetResult']>;
   ValidationError: ResolverTypeWrapper<ValidationError>;
@@ -395,6 +427,7 @@ export type ResolversParentTypes = {
   DateTime: Scalars['DateTime']['output'];
   ID: Scalars['ID']['output'];
   Int: Scalars['Int']['output'];
+  LinkDependencyResult: ResolversUnionTypes<ResolversParentTypes>['LinkDependencyResult'];
   Mutation: Record<PropertyKey, never>;
   Node: ResolversInterfaceTypes<ResolversParentTypes>['Node'];
   PageInfo: PageInfo;
@@ -410,6 +443,7 @@ export type ResolversParentTypes = {
   Tag: TagView;
   TagConnection: TagPage;
   TagEdge: Omit<TagEdge, 'node'> & { node: ResolversParentTypes['Tag'] };
+  UnlinkDependencyResult: ResolversUnionTypes<ResolversParentTypes>['UnlinkDependencyResult'];
   UpdateSnippetInput: UpdateSnippetInput;
   UpdateSnippetResult: ResolversUnionTypes<ResolversParentTypes>['UpdateSnippetResult'];
   ValidationError: ValidationError;
@@ -424,12 +458,18 @@ export interface DateTimeScalarConfig extends GraphQLScalarTypeConfig<ResolversT
   name: 'DateTime';
 }
 
+export type LinkDependencyResultResolvers<ContextType = any, ParentType extends ResolversParentTypes['LinkDependencyResult'] = ResolversParentTypes['LinkDependencyResult']> = {
+  __resolveType: TypeResolveFn<'Snippet' | 'ValidationError', ParentType, ContextType>;
+};
+
 export type MutationResolvers<ContextType = any, ParentType extends ResolversParentTypes['Mutation'] = ResolversParentTypes['Mutation']> = {
   createSnippet?: Resolver<ResolversTypes['CreateSnippetResult'], ParentType, ContextType, RequireFields<MutationCreateSnippetArgs, 'input'>>;
   deleteSnippet?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, RequireFields<MutationDeleteSnippetArgs, 'id'>>;
   deleteTag?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, RequireFields<MutationDeleteTagArgs, 'id'>>;
+  linkDependency?: Resolver<ResolversTypes['LinkDependencyResult'], ParentType, ContextType, RequireFields<MutationLinkDependencyArgs, 'dependsOnId' | 'snippetId'>>;
   renameTag?: Resolver<ResolversTypes['RenameTagResult'], ParentType, ContextType, RequireFields<MutationRenameTagArgs, 'id' | 'name'>>;
   setSnippetTags?: Resolver<ResolversTypes['SetSnippetTagsResult'], ParentType, ContextType, RequireFields<MutationSetSnippetTagsArgs, 'snippetId' | 'tags'>>;
+  unlinkDependency?: Resolver<ResolversTypes['UnlinkDependencyResult'], ParentType, ContextType, RequireFields<MutationUnlinkDependencyArgs, 'dependsOnId' | 'snippetId'>>;
   updateSnippet?: Resolver<ResolversTypes['UpdateSnippetResult'], ParentType, ContextType, RequireFields<MutationUpdateSnippetArgs, 'id' | 'input'>>;
 };
 
@@ -463,6 +503,8 @@ export type SetSnippetTagsResultResolvers<ContextType = any, ParentType extends 
 export type SnippetResolvers<ContextType = any, ParentType extends ResolversParentTypes['Snippet'] = ResolversParentTypes['Snippet']> = {
   code?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   createdAt?: Resolver<ResolversTypes['DateTime'], ParentType, ContextType>;
+  dependencies?: Resolver<Array<ResolversTypes['Snippet']>, ParentType, ContextType>;
+  dependents?: Resolver<Array<ResolversTypes['Snippet']>, ParentType, ContextType>;
   description?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   filename?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
@@ -507,6 +549,10 @@ export type TagEdgeResolvers<ContextType = any, ParentType extends ResolversPare
   node?: Resolver<ResolversTypes['Tag'], ParentType, ContextType>;
 };
 
+export type UnlinkDependencyResultResolvers<ContextType = any, ParentType extends ResolversParentTypes['UnlinkDependencyResult'] = ResolversParentTypes['UnlinkDependencyResult']> = {
+  __resolveType: TypeResolveFn<'Snippet' | 'ValidationError', ParentType, ContextType>;
+};
+
 export type UpdateSnippetResultResolvers<ContextType = any, ParentType extends ResolversParentTypes['UpdateSnippetResult'] = ResolversParentTypes['UpdateSnippetResult']> = {
   __resolveType: TypeResolveFn<'Snippet' | 'ValidationError', ParentType, ContextType>;
 };
@@ -529,6 +575,7 @@ export type ViewerResolvers<ContextType = any, ParentType extends ResolversParen
 export type Resolvers<ContextType = any> = {
   CreateSnippetResult?: CreateSnippetResultResolvers<ContextType>;
   DateTime?: GraphQLScalarType;
+  LinkDependencyResult?: LinkDependencyResultResolvers<ContextType>;
   Mutation?: MutationResolvers<ContextType>;
   Node?: NodeResolvers<ContextType>;
   PageInfo?: PageInfoResolvers<ContextType>;
@@ -541,6 +588,7 @@ export type Resolvers<ContextType = any> = {
   Tag?: TagResolvers<ContextType>;
   TagConnection?: TagConnectionResolvers<ContextType>;
   TagEdge?: TagEdgeResolvers<ContextType>;
+  UnlinkDependencyResult?: UnlinkDependencyResultResolvers<ContextType>;
   UpdateSnippetResult?: UpdateSnippetResultResolvers<ContextType>;
   ValidationError?: ValidationErrorResolvers<ContextType>;
   Viewer?: ViewerResolvers<ContextType>;

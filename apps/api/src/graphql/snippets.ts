@@ -47,7 +47,7 @@ export function present(row: SnippetRow, labels: TagRow[]) {
   };
 }
 
-async function withOwnerWrite<T>(
+export async function withOwnerWrite<T>(
   ownerId: string,
   write: (tx: Transaction) => Promise<T>,
 ): Promise<T> {
@@ -88,7 +88,7 @@ export async function loadLabels(tx: Transaction, ownerId: string, id: string) {
   return links.map(({ tag }) => tag);
 }
 
-const nextUpdatedAt = sql`greatest(
+export const nextUpdatedAt = sql`greatest(
   date_trunc('milliseconds', clock_timestamp()),
   ${snippets.updatedAt} + interval '1 millisecond'
 )`;

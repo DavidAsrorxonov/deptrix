@@ -1,10 +1,10 @@
 import { appSchema } from "@deptrix/database";
-import { and, asc, eq, getTableColumns, inArray } from "drizzle-orm";
+import { sql, and, asc, eq, getTableColumns, inArray } from "drizzle-orm";
 import { encodeId } from "./values.js";
 import { presentTag, type TagView, type Transaction } from "./tags.js";
 import DataLoader from "dataloader";
 
-const { snippets, snippetTags, tags } = appSchema;
+const { snippets, snippetTags, tags, snippetDependencies } = appSchema;
 const { code, ...metadata } = getTableColumns(snippets);
 export const snippetColumns = metadata;
 type SnippetMetadata = Omit<typeof snippets.$inferSelect, "code">;
@@ -23,7 +23,11 @@ export type SnippetView = ReturnType<typeof snippetSummary> & {
   tags?: TagView[];
 };
 
-export function makeLibraryReads(tx: Transaction, ownerId: string) {
+export function makeSnippetFields(
+  tx: Pick<Transaction, "select">,
+  ownerId: string,
+  cache: boolean,
+) {
   const tagsBySnippet = new DataLoader<string, TagView[]>(
     async (ids) => {
       const links = await tx
@@ -53,7 +57,7 @@ export function makeLibraryReads(tx: Transaction, ownerId: string) {
 
       return ids.map((id) => grouped.get(id) ?? []);
     },
-    { maxBatchSize: 100 },
+    { cache, maxBatchSize: 100 },
   );
 
   const codeBySnippet = new DataLoader<string, string>(
@@ -69,10 +73,61 @@ export function makeLibraryReads(tx: Transaction, ownerId: string) {
         (id) => values.get(id) ?? new Error("Snippet unavailable."),
       );
     },
-    { maxBatchSize: 100 },
+    { cache, maxBatchSize: 100 },
   );
 
-  return { tx, ownerId, tagsBySnippet, codeBySnippet };
+  function neighbors(direction: "dependencies" | "dependents") {
+    const { snippetId, dependsOnId } = snippetDependencies;
+    const [parent, neighbor] =
+      direction === "dependencies"
+        ? [snippetId, dependsOnId]
+        : [dependsOnId, snippetId];
+
+    return new DataLoader<string, SnippetView[]>(
+      async (ids) => {
+        const rows = await tx
+          .select({ parentId: parent, row: snippetColumns })
+          .from(snippetDependencies)
+          .innerJoin(
+            snippets,
+            and(
+              eq(snippets.id, neighbor),
+              eq(snippets.ownerId, snippetDependencies.ownerId),
+            ),
+          )
+          .where(
+            and(
+              eq(snippetDependencies.ownerId, ownerId),
+              inArray(parent, [...ids]),
+            ),
+          )
+          .orderBy(
+            asc(sql`lower(${snippets.title}) collate "C"`),
+            asc(snippets.id),
+          );
+
+        const grouped = new Map<string, SnippetView[]>();
+        for (const { parentId, row } of rows) {
+          const list = grouped.get(parentId) ?? [];
+          list.push(snippetSummary(row));
+          grouped.set(parentId, list);
+        }
+        return ids.map((id) => grouped.get(id) ?? []);
+      },
+      { cache, maxBatchSize: 100 },
+    );
+  }
+
+  return {
+    tagsBySnippet,
+    codeBySnippet,
+    dependencies: neighbors("dependencies"),
+    dependents: neighbors("dependents"),
+  };
+}
+
+export function makeLibraryReads(tx: Transaction, ownerId: string) {
+  return { tx, ownerId, ...makeSnippetFields(tx, ownerId, true) };
 }
 
 export type LibraryReads = ReturnType<typeof makeLibraryReads>;

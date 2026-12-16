@@ -26,6 +26,15 @@ export async function testLibraryBatching(
         [alice.id],
       );
 
+      await pool.query(
+        `INSERT INTO snippet_dependencies (owner_id, snippet_id, depends_on_id)
+         SELECT s.owner_id, s.id, d.id
+         FROM (VALUES ('01','03'), ('02','03'), ('01','02')) AS link(src, dst)
+         JOIN snippets s ON s.title = link.src AND s.owner_id = $1
+         JOIN snippets d ON d.title = link.dst AND d.owner_id = s.owner_id`,
+        [alice.id],
+      );
+
       // Observe statements sent to PostgreSQL. Keep parameters and other requests out of the assertions.
       const statements = [];
       const original = pool.Client.prototype.query;
@@ -122,6 +131,66 @@ export async function testLibraryBatching(
         [linkReads(), tagCounts(), totals("snippets"), codeReads()],
         [1, 1, 1, 1],
       );
+
+      const graphPage = `query ($include: Boolean!) {
+        snippets(first: 4, sort: { field: TITLE, direction: ASC }) {
+          edges { node {
+            id title
+            dependencies @include(if: $include) { title }
+            dependents @include(if: $include) { title }
+          } }
+        }
+      }`;
+      const graphReads = () =>
+        statements.filter((sql) => sql.includes('from "snippet_dependencies"'));
+
+      await run(graphPage, { include: false });
+      assert.equal(graphReads().length, 0);
+
+      const graph = await run(graphPage, { include: true });
+      const nodes = graph.snippets.edges.map(({ node }) => node);
+      assert.deepEqual(
+        nodes.map((node) => [
+          node.title,
+          node.dependencies.map((item) => item.title),
+          node.dependents.map((item) => item.title),
+        ]),
+        [
+          ["01", ["02", "03"], []],
+          ["02", ["03"], ["01"]],
+          ["03", [], ["01", "02"]],
+          ["04", [], []],
+        ],
+      );
+      assert.equal(
+        graphReads().length,
+        2,
+        "one SQL read per direction for four parents",
+      );
+      assert.ok(graphReads().every((sql) => !sql.includes('"code"')));
+
+      const otherCookie = await signIn(await createUser());
+      const foreign = await send(
+        otherCookie,
+        `query ($id: ID!) {
+        snippet(id: $id) { dependencies { id } dependents { id } }
+      }`,
+        { id: nodes[0].id },
+      );
+      assert.deepEqual(foreign, { data: { snippet: null } });
+
+      const updated = await run(
+        `mutation ($id: ID!) {
+        updateSnippet(id: $id, input: { description: "Graph fixture" }) {
+          ... on Snippet { dependencies { title code tags { name } } }
+        }
+      }`,
+        { id: nodes[0].id },
+      );
+      assert.deepEqual(updated.updateSnippet.dependencies, [
+        { title: "02", code: "code-2", tags: [{ name: "shared" }] },
+        { title: "03", code: "code-3", tags: [{ name: "shared" }] },
+      ]);
 
       const picker = `query($count: Boolean!) {
       tags(search: "unused", first: 1) {

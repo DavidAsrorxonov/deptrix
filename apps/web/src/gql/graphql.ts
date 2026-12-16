@@ -28,13 +28,17 @@ export type CreateSnippetInput = {
 
 export type CreateSnippetResult = Snippet | ValidationError;
 
+export type LinkDependencyResult = Snippet | ValidationError;
+
 export type Mutation = {
   __typename?: 'Mutation';
   createSnippet: CreateSnippetResult;
   deleteSnippet: Scalars['Boolean']['output'];
   deleteTag: Scalars['Boolean']['output'];
+  linkDependency: LinkDependencyResult;
   renameTag: RenameTagResult;
   setSnippetTags: SetSnippetTagsResult;
+  unlinkDependency: UnlinkDependencyResult;
   updateSnippet: UpdateSnippetResult;
 };
 
@@ -54,6 +58,12 @@ export type MutationDeleteTagArgs = {
 };
 
 
+export type MutationLinkDependencyArgs = {
+  dependsOnId: Scalars['ID']['input'];
+  snippetId: Scalars['ID']['input'];
+};
+
+
 export type MutationRenameTagArgs = {
   id: Scalars['ID']['input'];
   name: Scalars['String']['input'];
@@ -63,6 +73,12 @@ export type MutationRenameTagArgs = {
 export type MutationSetSnippetTagsArgs = {
   snippetId: Scalars['ID']['input'];
   tags: Array<Scalars['String']['input']>;
+};
+
+
+export type MutationUnlinkDependencyArgs = {
+  dependsOnId: Scalars['ID']['input'];
+  snippetId: Scalars['ID']['input'];
 };
 
 
@@ -127,6 +143,8 @@ export type Snippet = Node & {
   __typename?: 'Snippet';
   code: Scalars['String']['output'];
   createdAt: Scalars['DateTime']['output'];
+  dependencies: Array<Snippet>;
+  dependents: Array<Snippet>;
   description?: Maybe<Scalars['String']['output']>;
   filename?: Maybe<Scalars['String']['output']>;
   id: Scalars['ID']['output'];
@@ -219,6 +237,8 @@ export type TagEdge = {
   node: Tag;
 };
 
+export type UnlinkDependencyResult = Snippet | ValidationError;
+
 export type UpdateSnippetInput = {
   code?: InputMaybe<Scalars['String']['input']>;
   description?: InputMaybe<Scalars['String']['input']>;
@@ -238,10 +258,12 @@ export type ValidationError = {
 };
 
 export type ValidationErrorCode =
+  | 'CIRCULAR_DEPENDENCY'
   | 'CONFLICT'
   | 'INVALID_INPUT'
   | 'LIMIT_EXCEEDED'
-  | 'NOT_FOUND';
+  | 'NOT_FOUND'
+  | 'SELF_DEPENDENCY';
 
 export type Viewer = {
   __typename?: 'Viewer';
