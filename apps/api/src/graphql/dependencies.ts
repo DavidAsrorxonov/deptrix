@@ -30,6 +30,18 @@ async function checkNewLink(
     );
   }
 
+  const incoming = await tx.$count(
+    edges,
+    and(owned, eq(edges.dependsOnId, targetId)),
+  );
+  if (incoming >= maxNeighbors) {
+    return problem(
+      "LIMIT_EXCEEDED",
+      "dependents",
+      "A snippet can have at most 50 dependents.",
+    );
+  }
+
   const result = await tx.execute<{ would_cycle: boolean }>(sql`
     WITH RECURSIVE reachable(id) AS (
       SELECT ${targetId}::uuid
