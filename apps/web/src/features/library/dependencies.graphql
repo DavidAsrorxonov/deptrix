@@ -1,0 +1,70 @@
+fragment Neighbor on Snippet {
+  id
+  title
+  language
+  filename
+}
+
+fragment Neighborhood on Snippet {
+  id
+  updatedAt
+  dependencies {
+    ...Neighbor
+  }
+  dependents {
+    ...Neighbor
+  }
+}
+
+query SnippetNeighbors($id: ID!) {
+  snippet(id: $id) {
+    ...Neighborhood
+  }
+}
+
+query DependencyCandidates($search: String!, $after: String) {
+  snippets(
+    filter: { search: $search }
+    sort: { field: TITLE, direction: ASC }
+    first: 10
+    after: $after
+  ) {
+    edges {
+      node {
+        ...Neighbor
+      }
+    }
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+  }
+}
+
+mutation LinkLibraryDependency($snippetId: ID!, $dependsOnId: ID!) {
+  result: linkDependency(snippetId: $snippetId, dependsOnId: $dependsOnId) {
+    __typename
+    ... on Snippet {
+      ...Neighborhood
+    }
+    ... on ValidationError {
+      code
+      field
+      message
+    }
+  }
+}
+
+mutation UnlinkLibraryDependency($snippetId: ID!, $dependsOnId: ID!) {
+  result: unlinkDependency(snippetId: $snippetId, dependsOnId: $dependsOnId) {
+    __typename
+    ... on Snippet {
+      ...Neighborhood
+    }
+    ... on ValidationError {
+      code
+      field
+      message
+    }
+  }
+}

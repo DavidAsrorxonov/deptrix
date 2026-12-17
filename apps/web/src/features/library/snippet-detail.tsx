@@ -9,6 +9,7 @@ import { CopyCodeButton } from "./copy-code-button";
 import { DeleteSnippetButton } from "./delete-snippet-button";
 import { EditSnippetForm, type SavedSnippet } from "./edit-snippet-form";
 import { SnippetTagControls } from "./snippet-tag-controls";
+import { SnippetDependencies } from "./snippet-dependencies";
 
 export function SnippetDetail({ id }: { id: string }) {
   const [editing, setEditing] = useState<SavedSnippet | null>(null);
@@ -79,6 +80,10 @@ export function SnippetDetail({ id }: { id: string }) {
         key={snippet.id}
         snippetId={snippet.id}
         tags={snippet.tags}
+      />
+      <SnippetDependencies
+        key={"dependencies-" + snippet.id}
+        snippetId={snippet.id}
       />
 
       <div className="flex flex-wrap items-center gap-2">
