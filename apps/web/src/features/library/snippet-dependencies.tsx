@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery } from "@apollo/client/react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,6 +14,11 @@ import {
 import { DependencyPicker } from "./dependency-picker";
 import { Retry, useSessionRedirect } from "./library-feedback";
 import { languages } from "./snippet-languages";
+
+const DependencyGraph = dynamic(() => import("./dependency-graph"), {
+  ssr: false,
+  loading: () => <p role="status">Opening graph...</p>,
+});
 
 function NeighborList({
   title,
@@ -75,6 +81,7 @@ export function SnippetDependencies({ snippetId }: { snippetId: string }) {
   });
   const [link, linking] = useMutation(LinkLibraryDependencyDocument);
   const [unlink, unlinking] = useMutation(UnlinkLibraryDependencyDocument);
+  const [showGraph, setShowGraph] = useState(false);
   const [problem, setProblem] = useState("");
   const [status, setStatus] = useState("");
   const lock = useRef(false);
@@ -123,26 +130,43 @@ export function SnippetDependencies({ snippetId }: { snippetId: string }) {
       aria-label="Snippet relationships"
       className="grid min-w-0 gap-4 border-t border-border py-3"
     >
-      <NeighborList
-        title="Depends on"
-        items={snippet.dependencies}
-        busy={busy}
-        onRemove={(item) => void change("remove", item)}
-      />
-      <DependencyPicker
-        snippetId={snippetId}
-        dependencies={snippet.dependencies}
-        busy={busy}
-        onAdd={(item) => void change("add", item)}
-      />
-      {problem && <p role="alert">{problem}</p>}
-      <p
-        role="status"
-        className="text-xs text-muted-foreground wrap-anywhere empty:sr-only"
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        className="justify-self-start"
+        disabled={busy}
+        aria-pressed={showGraph}
+        onClick={() => setShowGraph((open) => !open)}
       >
-        {busy ? "Updating dependencies…" : status}
-      </p>
-      <NeighborList title="Used by" items={snippet.dependents} />
+        {showGraph ? "Show links" : "Show graph"}
+      </Button>
+      {showGraph ? (
+        <DependencyGraph key={snippet.id} root={snippet} />
+      ) : (
+        <>
+          <NeighborList
+            title="Depends on"
+            items={snippet.dependencies}
+            busy={busy}
+            onRemove={(item) => void change("remove", item)}
+          />
+          <DependencyPicker
+            snippetId={snippetId}
+            dependencies={snippet.dependencies}
+            busy={busy}
+            onAdd={(item) => void change("add", item)}
+          />
+          {problem && <p role="alert">{problem}</p>}
+          <p
+            role="status"
+            className="text-xs text-muted-foreground wrap-anywhere empty:sr-only"
+          >
+            {busy ? "Updating dependencies…" : status}
+          </p>
+          <NeighborList title="Used by" items={snippet.dependents} />
+        </>
+      )}
     </section>
   );
 }

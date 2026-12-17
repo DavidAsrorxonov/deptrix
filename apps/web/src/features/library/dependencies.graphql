@@ -18,6 +18,7 @@ fragment Neighborhood on Snippet {
 
 query SnippetNeighbors($id: ID!) {
   snippet(id: $id) {
+    ...Neighbor
     ...Neighborhood
   }
 }
