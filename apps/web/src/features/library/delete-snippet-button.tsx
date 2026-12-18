@@ -19,6 +19,7 @@ import {
   LibrarySnippetDocument,
   LibrarySnippetsDocument,
   LibraryTagsDocument,
+  SnippetNeighborsDocument,
 } from "@/gql/graphql";
 import { useSessionRedirect } from "./library-feedback";
 
@@ -48,7 +49,15 @@ export function DeleteSnippetButton({
         if (cacheId) cache.evict({ id: cacheId });
         cache.gc();
       },
-      refetchQueries: [LibrarySnippetsDocument, LibraryTagsDocument],
+      refetchQueries: ({ data }) =>
+        typeof data?.deleteSnippet === "boolean"
+          ? [
+              LibrarySnippetsDocument,
+              LibraryTagsDocument,
+              LibrarySnippetDocument,
+              SnippetNeighborsDocument,
+            ]
+          : [],
     },
   );
   const redirecting = useSessionRedirect(error);

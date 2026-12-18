@@ -34,65 +34,70 @@ export function SnippetDetail({ id }: { id: string }) {
     void refetch().catch(() => {});
   }
 
-  if (editing) {
-    return (
-      <EditSnippetForm
-        key={editing.id}
-        original={editing}
-        close={closeEditor}
-      />
-    );
-  }
-
-  if (error)
+  if (error && !editing)
     return (
       <Retry message="Could not load this snippet." retry={() => refetch()} />
     );
 
-  if (loading && !data) return <p role="status">Loading snippet...</p>;
-  const snippet = data?.snippet;
+  const snippet = editing ?? data?.snippet;
+  if (loading && !snippet) return <p role="status">Loading snippet…</p>;
   if (!snippet)
     return <p role="status">This snippet is no longer available.</p>;
 
   return (
     <div className="grid min-w-0 gap-2 pb-3">
-      <h2 className="wrap-break-word text-lg font-medium">{snippet.title}</h2>
-      {snippet.description && (
-        <p className="whitespace-pre-wrap wrap-break-word">
-          {snippet.description}
-        </p>
+      {editing ? (
+        <EditSnippetForm
+          key={editing.id}
+          original={editing}
+          close={closeEditor}
+        />
+      ) : (
+        <>
+          <h2 className="wrap-break-word text-lg font-medium">
+            {snippet.title}
+          </h2>
+          {snippet.description && (
+            <p className="whitespace-pre-wrap wrap-break-word">
+              {snippet.description}
+            </p>
+          )}
+          {snippet.filename && (
+            <p className="break-all text-xs text-muted-foreground">
+              {snippet.filename}
+            </p>
+          )}
+          <pre
+            tabIndex={0}
+            aria-label={snippet.title + " source code"}
+            className="max-h-96 overflow-auto rounded-md bg-muted p-3 text-xs leading-5"
+          >
+            <code>{snippet.code}</code>
+          </pre>
+          <SnippetTagControls
+            key={snippet.id}
+            snippetId={snippet.id}
+            tags={snippet.tags}
+          />
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              disabled={loading}
+              onClick={beginEdit}
+            >
+              Edit
+            </Button>
+            <CopyCodeButton code={snippet.code} />
+            <DeleteSnippetButton id={snippet.id} title={snippet.title} />
+          </div>
+        </>
       )}
-      {snippet.filename && (
-        <p className="break-all text-xs text-muted-foreground">
-          {snippet.filename}
-        </p>
-      )}
-
-      <pre
-        tabIndex={0}
-        aria-label={snippet.title + " source code"}
-        className="max-h-96 overflow-auto rounded-md bg-muted p-3 text-xs leading-5"
-      >
-        <code>{snippet.code}</code>
-      </pre>
-
-      <SnippetTagControls
-        key={snippet.id}
-        snippetId={snippet.id}
-        tags={snippet.tags}
-      />
       <SnippetDependencies
         key={"dependencies-" + snippet.id}
         snippetId={snippet.id}
+        readOnly={Boolean(editing)}
       />
-
-      <div className="flex flex-wrap items-center gap-2">
-        <Button type="button" size="sm" disabled={loading} onClick={beginEdit}>
-          Edit
-        </Button>
-        <CopyCodeButton code={snippet.code} />
-        <DeleteSnippetButton id={snippet.id} title={snippet.title} />
-      </div>
     </div>
   );
 }

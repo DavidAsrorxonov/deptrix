@@ -5,7 +5,7 @@ import { useNavigationGuard } from "next-navigation-guard";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import {
-  LibrarySnippetDocument,
+  LibrarySnippetsDocument,
   UpdateLibrarySnippetDocument,
   type LibrarySnippetQuery,
   type UpdateSnippetInput,
@@ -48,7 +48,7 @@ export function EditSnippetForm({
     {
       refetchQueries: ({ data }) =>
         data?.updateSnippet.__typename === "Snippet"
-          ? [LibrarySnippetDocument]
+          ? [LibrarySnippetsDocument]
           : [],
     },
   );
@@ -97,7 +97,7 @@ export function EditSnippetForm({
     event.preventDefault();
     if (lock.current || !dirty || conflict) return;
     setMessage("");
-    lock.current = false;
+    lock.current = true;
     try {
       const { data } = await update({
         variables: {
@@ -183,7 +183,12 @@ export function EditSnippetForm({
           <CopyCodeButton code={draft.code} />
         </div>
       </fieldset>
-      <p id="edit-feedback" role="alert" aria-atomic="true" className="empty:sr-only">
+      <p
+        id="edit-feedback"
+        role="alert"
+        aria-atomic="true"
+        className="empty:sr-only"
+      >
         {message}
       </p>
     </form>

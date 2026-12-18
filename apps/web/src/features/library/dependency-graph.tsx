@@ -1,7 +1,7 @@
 "use client";
 
 import "@xyflow/react/dist/style.css";
-import { useApolloClient } from "@apollo/client/react";
+import { useApolloClient, useFragment } from "@apollo/client/react";
 import {
   Background,
   Controls,
@@ -15,7 +15,11 @@ import Link from "next/link";
 import { useTheme } from "next-themes";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { SnippetNeighborsDocument } from "@/gql/graphql";
+import {
+  SnippetNeighborsDocument,
+  NeighborhoodFragmentDoc,
+  type NeighborhoodFragment,
+} from "@/gql/graphql";
 import {
   graphLayout,
   maxVisibleNodes,
@@ -24,16 +28,37 @@ import {
 import { useSessionRedirect } from "./library-feedback";
 import { languages } from "./snippet-languages";
 
-export default function DependencyGraph({ root }: { root: GraphSnippet }) {
+type GraphProps = {
+  root: GraphSnippet;
+  busy: boolean;
+  changing: boolean;
+  onExpanding: (value: boolean) => void;
+};
+
+export default function DependencyGraph({
+  root,
+  busy,
+  changing,
+  onExpanding,
+}: GraphProps) {
   const client = useApolloClient();
   const { resolvedTheme } = useTheme();
-  const [branches, setBranches] = useState(new Map<string, GraphSnippet>());
+  const [expandedIds, setExpandedIds] = useState<string[]>([]);
   const [selectedId, setSelectedId] = useState(root.id);
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [message, setMessage] = useState("");
   const lock = useRef(false);
   const redirecting = useSessionRedirect(error);
+
+  const live = useFragment({
+    fragment: NeighborhoodFragmentDoc,
+    fragmentName: "Neighborhood",
+    from: expandedIds.map((id) => ({ __typename: "Snippet" as const, id })),
+  });
+  const branches = new Map<string, NeighborhoodFragment>();
+  if (live.complete) {
+    for (const branch of live.data) branches.set(branch.id, branch);
+  }
   const graph = graphLayout(root, branches);
 
   function select(id: string) {
@@ -42,9 +67,9 @@ export default function DependencyGraph({ root }: { root: GraphSnippet }) {
   }
 
   async function expand(id: string) {
-    if (lock.current) return;
+    if (lock.current || changing) return;
     lock.current = true;
-    setBusy(true);
+    onExpanding(true);
     setError(null);
     setMessage("");
     try {
@@ -58,7 +83,6 @@ export default function DependencyGraph({ root }: { root: GraphSnippet }) {
         setMessage("This snippet is no longer available. Refresh the page.");
         return;
       }
-
       const next = new Map(branches);
       next.set(id, snippet);
       if (!graphLayout(root, next)) {
@@ -67,38 +91,35 @@ export default function DependencyGraph({ root }: { root: GraphSnippet }) {
         );
         return;
       }
-      setBranches(next);
+      setExpandedIds([...next.keys()]);
     } catch (reason) {
       setError(reason);
       setMessage("Could not load these neighbors. Choose Expand to retry.");
     } finally {
       lock.current = false;
-      setBusy(false);
+      onExpanding(false);
     }
   }
 
   function collapse(id: string) {
-    const next = new Map(branches);
-    next.delete(id);
-    const remaining = graphLayout(root, next);
-    if (!remaining) return;
-    const visible = new Set(remaining.nodes.map(({ item }) => item.id));
-    for (const key of next.keys()) {
-      if (!visible.has(key)) next.delete(key);
-    }
-    setBranches(next);
+    setExpandedIds((ids) => ids.filter((key) => key !== id));
     setMessage("");
   }
 
   if (redirecting) return <p role="status">Checking your session...</p>;
-  if (!graph) {
+  if (!graph || !live.complete) {
     return (
       <div className="grid justify-items-start gap-2">
-        <p role="alert">The graph exceeds {maxVisibleNodes} nodes.</p>
+        <p role="alert">
+          {!graph
+            ? `The graph exceeds ${maxVisibleNodes} nodes.`
+            : "An expanded snippet is no longer in the cache."}
+        </p>
         <Button
           type="button"
+          disabled={busy || changing}
           onClick={() => {
-            setBranches(new Map());
+            setExpandedIds([]);
             select(root.id);
           }}
         >
@@ -107,6 +128,11 @@ export default function DependencyGraph({ root }: { root: GraphSnippet }) {
       </div>
     );
   }
+
+  const visible = new Set(graph.nodes.map(({ item }) => item.id));
+  const reachable = expandedIds.filter((id) => visible.has(id));
+  if (reachable.length !== expandedIds.length) setExpandedIds(reachable);
+  if (!visible.has(selectedId)) setSelectedId(root.id);
 
   const selected =
     graph.nodes.find(({ item }) => item.id === selectedId)?.item ?? root;
@@ -201,7 +227,7 @@ export default function DependencyGraph({ root }: { root: GraphSnippet }) {
               type="button"
               size="sm"
               variant="outline"
-              disabled={busy}
+              disabled={busy || changing}
               onClick={() =>
                 expanded ? collapse(selected.id) : void expand(selected.id)
               }
@@ -217,7 +243,7 @@ export default function DependencyGraph({ root }: { root: GraphSnippet }) {
           </>
         )}
       </div>
-      {busy && <p role="status">Loading neighbors…</p>}
+      {busy && <p role="status">Loading neighbors...</p>}
       {message && <p role="alert">{message}</p>}
     </section>
   );

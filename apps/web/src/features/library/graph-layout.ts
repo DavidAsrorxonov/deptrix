@@ -1,7 +1,11 @@
-import type { NeighborFragment, SnippetNeighborsQuery } from "@/gql/graphql";
+import type {
+  NeighborFragment,
+  NeighborhoodFragment,
+  SnippetNeighborsQuery,
+} from "@/gql/graphql";
 
 export type GraphSnippet = NonNullable<SnippetNeighborsQuery["snippet"]>;
-export type Branches = ReadonlyMap<string, GraphSnippet>;
+export type Branches = ReadonlyMap<string, NeighborhoodFragment>;
 export const maxVisibleNodes = 200;
 
 function byTitle(a: NeighborFragment, b: NeighborFragment) {
@@ -25,10 +29,12 @@ export function graphLayout(root: GraphSnippet, branches: Branches) {
     if (!current) continue;
 
     for (const helper of current.dependencies) {
+      if (helper.id === root.id) continue;
       visible.set(helper.id, helper);
       connect(id, helper.id);
     }
     for (const caller of current.dependents) {
+      if (caller.id === root.id) continue;
       visible.set(caller.id, caller);
       connect(caller.id, id);
     }

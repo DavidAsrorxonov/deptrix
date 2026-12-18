@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery } from "@apollo/client/react";
+import { useMutation, useQuery, useApolloClient } from "@apollo/client/react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useRef, useState } from "react";
@@ -14,6 +14,7 @@ import {
 import { DependencyPicker } from "./dependency-picker";
 import { Retry, useSessionRedirect } from "./library-feedback";
 import { languages } from "./snippet-languages";
+import { refreshDependency } from "./dependency-refresh";
 
 const DependencyGraph = dynamic(() => import("./dependency-graph"), {
   ssr: false,
@@ -74,7 +75,14 @@ function NeighborList({
   );
 }
 
-export function SnippetDependencies({ snippetId }: { snippetId: string }) {
+export function SnippetDependencies({
+  snippetId,
+  readOnly,
+}: {
+  snippetId: string;
+  readOnly: boolean;
+}) {
+  const client = useApolloClient();
   const { data, error, loading, refetch } = useQuery(SnippetNeighborsDocument, {
     variables: { id: snippetId },
     fetchPolicy: "network-only",
@@ -82,17 +90,28 @@ export function SnippetDependencies({ snippetId }: { snippetId: string }) {
   const [link, linking] = useMutation(LinkLibraryDependencyDocument);
   const [unlink, unlinking] = useMutation(UnlinkLibraryDependencyDocument);
   const [showGraph, setShowGraph] = useState(false);
+  const [changing, setChanging] = useState(false);
+  const [expanding, setExpanding] = useState(false);
   const [problem, setProblem] = useState("");
   const [status, setStatus] = useState("");
+  const [refreshErrors, setRefreshErrors] = useState<unknown[]>([]);
   const lock = useRef(false);
-  const busy = linking.loading || unlinking.loading;
-  const redirecting = useSessionRedirect(error, linking.error, unlinking.error);
+  const busy = changing || expanding || readOnly;
+  const redirecting = useSessionRedirect(
+    error,
+    linking.error,
+    unlinking.error,
+    ...refreshErrors,
+  );
 
   async function change(action: "add" | "remove", item: NeighborFragment) {
-    if (lock.current) return;
+    if (lock.current || busy) return;
     lock.current = true;
+    setChanging(true);
     setProblem("");
     setStatus("");
+    setRefreshErrors([]);
+    const before = data?.snippet?.updatedAt;
     const variables = { snippetId, dependsOnId: item.id };
     try {
       const response =
@@ -106,12 +125,25 @@ export function SnippetDependencies({ snippetId }: { snippetId: string }) {
       }
       if (result?.__typename !== "Snippet") throw new Error("Missing snippet");
       setStatus((action === "add" ? "Added " : "Removed ") + item.title + ".");
+
+      try {
+        const errors = await refreshDependency(
+          client,
+          snippetId,
+          item.id,
+          before !== result.updatedAt,
+        );
+        setRefreshErrors(errors);
+      } catch (reason) {
+        setRefreshErrors([reason]);
+      }
     } catch {
       setProblem(
         "Could not confirm the link change. Refresh to check before retrying.",
       );
     } finally {
       lock.current = false;
+      setChanging(false);
     }
   }
 
@@ -135,15 +167,35 @@ export function SnippetDependencies({ snippetId }: { snippetId: string }) {
         size="sm"
         variant="outline"
         className="justify-self-start"
-        disabled={busy}
-        aria-pressed={showGraph}
+        disabled={changing || expanding}
+        aria-expanded={showGraph}
         onClick={() => setShowGraph((open) => !open)}
       >
-        {showGraph ? "Show links" : "Show graph"}
+        {showGraph ? "Hide graph" : "Show graph"}
       </Button>
-      {showGraph ? (
-        <DependencyGraph key={snippet.id} root={snippet} />
-      ) : (
+      {showGraph && (
+        <DependencyGraph
+          key={snippet.id}
+          root={snippet}
+          busy={expanding}
+          changing={changing}
+          onExpanding={setExpanding}
+        />
+      )}
+      {problem && <p role="alert">{problem}</p>}
+      <p
+        role="status"
+        className="text-xs text-muted-foreground wrap-anywhere empty:sr-only"
+      >
+        {changing ? "Updating dependencies…" : status}
+      </p>
+      {refreshErrors.length > 0 && (
+        <p role="alert">
+          The link change was saved. Some results could not refresh. Reload the
+          page to see the latest data.
+        </p>
+      )}
+      {!readOnly && (
         <>
           <NeighborList
             title="Depends on"
@@ -157,13 +209,6 @@ export function SnippetDependencies({ snippetId }: { snippetId: string }) {
             busy={busy}
             onAdd={(item) => void change("add", item)}
           />
-          {problem && <p role="alert">{problem}</p>}
-          <p
-            role="status"
-            className="text-xs text-muted-foreground wrap-anywhere empty:sr-only"
-          >
-            {busy ? "Updating dependencies…" : status}
-          </p>
           <NeighborList title="Used by" items={snippet.dependents} />
         </>
       )}
